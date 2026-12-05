@@ -31,45 +31,38 @@ async function fetchHeadshots(ids) {
 
 // Fetches real, normal, non-famous Roblox players (newer/everyday accounts)
 async function fetchRandomNormalPlayers(count = 15) {
-  const seeds = ['mateo202', 'noah202', 'luca202', 'leo202', 'kai202', 'omar202'];
-  const picked = seeds.sort(() => 0.5 - Math.random()).slice(0, 3);
-
-  const batches = await Promise.all(
-    picked.map(async (kw) => {
-      try {
-        const r = await fetch(
-          `https://users.roblox.com/v1/users/search?keyword=${encodeURIComponent(kw)}&limit=10`
-        );
-        const j = await r.json();
-        return j?.data || [];
-      } catch {
-        return [];
-      }
-    })
+  // Generate 40 random normal Roblox user IDs (real everyday players, not famous)
+  const randomIds = Array.from({ length: 40 }, () =>
+    Math.floor(2000000000 + Math.random() * 5500000000)
   );
 
-  const seen = new Set();
-  const normalUsers = [];
-  for (const u of batches.flat()) {
-    if (u?.id && !u.hasVerifiedBadge && !seen.has(u.id)) {
-      seen.add(u.id);
-      normalUsers.push(u);
-    }
+  try {
+    const res = await fetch('https://users.roblox.com/v1/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userIds: randomIds, excludeBannedUsers: true }),
+    });
+    const json = await res.json();
+    const validUsers = (json?.data || []).filter(
+      (u) => u?.id && u?.name && !u.hasVerifiedBadge
+    );
+
+    const slice = validUsers.slice(0, count);
+    const thumbs = await fetchHeadshots(slice.map((u) => u.id));
+
+    return slice
+      .filter((u) => Boolean(thumbs[u.id]))
+      .map((u) => ({
+        id: `rblx_${u.id}`,
+        robloxId: u.id,
+        username: u.name,
+        displayName: u.displayName || u.name,
+        hasVerifiedBadge: false,
+        avatarUrl: thumbs[u.id],
+      }));
+  } catch {
+    return [];
   }
-
-  const slice = normalUsers.slice(0, count);
-  const thumbs = await fetchHeadshots(slice.map((u) => u.id));
-
-  return slice
-    .filter((u) => Boolean(thumbs[u.id]))
-    .map((u) => ({
-      id: `rblx_${u.id}`,
-      robloxId: u.id,
-      username: u.name,
-      displayName: u.displayName || u.name,
-      hasVerifiedBadge: false,
-      avatarUrl: thumbs[u.id],
-    }));
 }
 
 export default async function handler(req, res) {
