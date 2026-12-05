@@ -40,11 +40,11 @@ import {
 // ============================================================================
 
 const STORAGE_KEYS = {
-  BALANCE: 'rblx_dark_balance_goata_v6',
-  FRIENDS: 'rblx_dark_friends_goata_v6',
-  HISTORY: 'rblx_dark_history_goata_v6',
-  PROFILE: 'rblx_dark_profile_goata_v6',
-  ASSETS: 'rblx_dark_assets_goata_v6',
+  BALANCE: 'rblx_dark_balance_goata_v7',
+  FRIENDS: 'rblx_dark_friends_goata_v7',
+  HISTORY: 'rblx_dark_history_goata_v7',
+  PROFILE: 'rblx_dark_profile_goata_v7',
+  ASSETS: 'rblx_dark_assets_goata_v7',
 };
 
 const DEFAULT_PROFILE = {
@@ -255,19 +255,20 @@ const RobuxIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
 
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      {/* Outer rounded hexagon ring */}
       <path
-        d="M10.75 2.25a2.5 2.5 0 0 1 2.5 0l6.45 3.72a2.5 2.5 0 0 1 1.25 2.17v7.44a2.5 2.5 0 0 1-1.25 2.17l-6.45 3.72a2.5 2.5 0 0 1-2.5 0l-6.45-3.72a2.5 2.5 0 0 1-1.25-2.17V8.14a2.5 2.5 0 0 1 1.25-2.17l6.45-3.72Z"
+        d="M10.75 2.1a2.5 2.5 0 0 1 2.5 0l6.6 3.81a2.5 2.5 0 0 1 1.25 2.17v7.84a2.5 2.5 0 0 1-1.25 2.17l-6.6 3.81a2.5 2.5 0 0 1-2.5 0l-6.6-3.81a2.5 2.5 0 0 1-1.25-2.17V8.08a2.5 2.5 0 0 1 1.25-2.17l6.6-3.81Z"
         stroke="currentColor"
         strokeWidth="2.1"
         strokeLinejoin="round"
       />
+      {/* Solid inner hexagon with hollow square cutout */}
       <path
-        d="M12 5.45 17.65 8.7v6.6L12 18.55 6.35 15.3V8.7L12 5.45Z"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinejoin="round"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12 5.2L17.9 8.6V15.4L12 18.8L6.1 15.4V8.6L12 5.2ZM9.4 9.4V14.6H14.6V9.4H9.4Z"
+        fill="currentColor"
       />
-      <rect x="9.35" y="9.35" width="5.3" height="5.3" rx="0.9" fill="currentColor" />
     </svg>
   );
 };
