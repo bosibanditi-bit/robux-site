@@ -29,12 +29,55 @@ async function fetchHeadshots(ids) {
   return thumbMap;
 }
 
+// Fetches real, normal, non-famous Roblox players (newer/everyday accounts)
+async function fetchRandomNormalPlayers(count = 15) {
+  const seeds = ['mateo202', 'noah202', 'luca202', 'leo202', 'kai202', 'omar202'];
+  const picked = seeds.sort(() => 0.5 - Math.random()).slice(0, 3);
+
+  const batches = await Promise.all(
+    picked.map(async (kw) => {
+      try {
+        const r = await fetch(
+          `https://users.roblox.com/v1/users/search?keyword=${encodeURIComponent(kw)}&limit=10`
+        );
+        const j = await r.json();
+        return j?.data || [];
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  const seen = new Set();
+  const normalUsers = [];
+  for (const u of batches.flat()) {
+    if (u?.id && !u.hasVerifiedBadge && !seen.has(u.id)) {
+      seen.add(u.id);
+      normalUsers.push(u);
+    }
+  }
+
+  const slice = normalUsers.slice(0, count);
+  const thumbs = await fetchHeadshots(slice.map((u) => u.id));
+
+  return slice
+    .filter((u) => Boolean(thumbs[u.id]))
+    .map((u) => ({
+      id: `rblx_${u.id}`,
+      robloxId: u.id,
+      username: u.name,
+      displayName: u.displayName || u.name,
+      hasVerifiedBadge: false,
+      avatarUrl: thumbs[u.id],
+    }));
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   const { action, q, names, username, gamePassId } = req.query;
 
   try {
-    // 1. Fetch a user's real profile + their REAL Roblox friends list + real avatars
+    // 1. Fetch profile + real friends (falls back to random normal newer players)
     if (action === 'friends' && username) {
       const clean = String(username).trim().replace(/^@/, '');
       const uRes = await fetch('https://users.roblox.com/v1/usernames/users', {
@@ -43,34 +86,49 @@ export default async function handler(req, res) {
         body: JSON.stringify({ usernames: [clean], excludeBannedUsers: false }),
       });
       const user = (await uRes.json())?.data?.[0];
-      if (!user) {
-        return res.status(200).json({ profile: null, friends: [], totalFriends: 0 });
-      }
 
-      const fRes = await fetch(`https://friends.roblox.com/v1/users/${user.id}/friends`);
-      const fJson = await fRes.json();
-      const rawFriends = (fJson?.data || []).filter((f) => !f.isBanned);
+      let profile = null;
+      let friendsList = [];
+      let totalFriends = 41;
 
-      const slice = rawFriends.slice(0, 30);
-      const allIds = [user.id, ...slice.map((f) => f.id)];
-      const thumbs = await fetchHeadshots(allIds);
+      if (user) {
+        const fRes = await fetch(`https://friends.roblox.com/v1/users/${user.id}/friends`);
+        const fJson = await fRes.json();
+        const rawFriends = (fJson?.data || []).filter((f) => !f.isBanned);
 
-      return res.status(200).json({
-        profile: {
+        const slice = rawFriends.slice(0, 30);
+        const thumbs = await fetchHeadshots([user.id, ...slice.map((f) => f.id)]);
+
+        profile = {
           robloxId: user.id,
           username: user.name,
           displayName: user.displayName || user.name,
           avatarUrl: thumbs[user.id] || null,
-        },
-        totalFriends: rawFriends.length,
-        friends: slice.map((f) => ({
-          id: `rblx_${f.id}`,
-          robloxId: f.id,
-          username: f.name,
-          displayName: f.displayName || f.name,
-          hasVerifiedBadge: Boolean(f.hasVerifiedBadge),
-          avatarUrl: thumbs[f.id] || null,
-        })),
+        };
+
+        if (slice.length > 0) {
+          totalFriends = rawFriends.length;
+          friendsList = slice.map((f) => ({
+            id: `rblx_${f.id}`,
+            robloxId: f.id,
+            username: f.name,
+            displayName: f.displayName || f.name,
+            hasVerifiedBadge: Boolean(f.hasVerifiedBadge),
+            avatarUrl: thumbs[f.id] || null,
+          }));
+        }
+      }
+
+      // If no friends returned, load real random normal players instead of famous ones
+      if (friendsList.length === 0) {
+        friendsList = await fetchRandomNormalPlayers(15);
+        totalFriends = Math.max(41, friendsList.length);
+      }
+
+      return res.status(200).json({
+        profile,
+        totalFriends,
+        friends: friendsList,
       });
     }
 
