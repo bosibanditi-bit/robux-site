@@ -26,14 +26,13 @@ import {
   Gamepad2,
   Paintbrush,
   PiggyBank,
-  Info,
-  SquarePen,
   Menu,
   History,
   Trash2,
   BadgeCheck,
   Image as ImageIcon,
   RotateCcw,
+  Star,
 } from 'lucide-react';
 
 // ============================================================================
@@ -41,11 +40,11 @@ import {
 // ============================================================================
 
 const STORAGE_KEYS = {
-  BALANCE: 'rblx_dark_balance_goata_v5',
-  FRIENDS: 'rblx_dark_friends_goata_v5',
-  HISTORY: 'rblx_dark_history_goata_v5',
-  PROFILE: 'rblx_dark_profile_goata_v5',
-  ASSETS: 'rblx_dark_assets_goata_v5',
+  BALANCE: 'rblx_dark_balance_goata_v6',
+  FRIENDS: 'rblx_dark_friends_goata_v6',
+  HISTORY: 'rblx_dark_history_goata_v6',
+  PROFILE: 'rblx_dark_profile_goata_v6',
+  ASSETS: 'rblx_dark_assets_goata_v6',
 };
 
 const DEFAULT_PROFILE = {
@@ -55,39 +54,40 @@ const DEFAULT_PROFILE = {
 };
 
 const DEFAULT_ASSETS = {
-  // Official 2022 Roblox wordmark (inverted to crisp white in CSS)
   logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Roblox_Logo_2022.svg',
   logoInvert: true,
   robuxIconUrl: '',
   plusIconUrl: '',
-  entrenchedIconUrl: '',
-  entrenchedGamePassId: '',
 };
 
-// Real existing Roblox accounts used only as fallback if the user's real friends list is empty
-const REAL_FALLBACK_USERNAMES = [
-  'TomiRropa',
-  'MJ_istheking',
-  'Jayplayz',
-  'KreekCraft',
-  'Builderman',
-  'Shedletsky',
-  'Stickmasterluke',
-  'Linkmon99',
-];
-
-const BONUS_PACKAGES = [
+const ALL_PACKAGES = [
   { robux: 24000, oldRobux: 22500, bonus: '+ 1,500 more', price: '$199.99' },
   { robux: 11000, oldRobux: 10000, bonus: '+ 1,000 more', price: '$99.99' },
   { robux: 5250, oldRobux: 4500, bonus: '+ 750 more', price: '$49.99' },
   { robux: 3625, oldRobux: 3150, bonus: '+ 475 more', price: '$34.99' },
   { robux: 2000, oldRobux: 1700, bonus: '+ 300 more', price: '$19.99' },
+  { robux: 1500, oldRobux: 1200, bonus: '+ 300 more', price: '$14.99' },
+  { robux: 1000, oldRobux: 800, bonus: '+ 200 more', price: '$9.99', forYou: true },
+  { robux: 500, oldRobux: 400, bonus: '+ 100 more', price: '$4.99' },
 ];
 
-const STANDARD_PACKAGES = [
-  { robux: 1500, oldRobux: 1200, bonus: '+ 300 more', price: '$14.99' },
-  { robux: 1000, oldRobux: 800, bonus: '+ 200 more', price: '$9.99' },
-  { robux: 500, oldRobux: 400, bonus: '+ 100 more', price: '$4.99' },
+const FAQ_ITEMS = [
+  {
+    q: 'What are Robux?',
+    a: 'Robux is the virtual currency on Roblox that lets you buy upgrades for your avatar, special abilities in experiences, and access to exclusive items.',
+  },
+  {
+    q: 'Where are my Robux?',
+    a: 'Your Robux balance appears in the top-right corner of the navigation bar and at the top of the Robux page. Most purchases arrive immediately.',
+  },
+  {
+    q: 'Do Robux expire?',
+    a: 'No, Robux added to your Roblox account never expire as long as your account remains active.',
+  },
+  {
+    q: 'How to redeem your gift card?',
+    a: 'Go to roblox.com/redeem, sign in to your account, enter the PIN from your gift card, and click Redeem to convert your credit into Robux.',
+  },
 ];
 
 // ============================================================================
@@ -178,21 +178,8 @@ async function searchRobloxUsers(query, signal) {
   }
 }
 
-async function fetchGamePassIcon(gamePassId) {
-  const clean = String(gamePassId || '').replace(/[^0-9]/g, '');
-  if (!clean) return null;
-  try {
-    const res = await fetch(`/api/roblox?action=gamepass&gamePassId=${clean}`);
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.imageUrl || null;
-  } catch {
-    return null;
-  }
-}
-
 // ============================================================================
-// 3. OFFICIAL ROBLOX LOGO, ICONS & AVATARS
+// 3. EXACT ROBLOX WORDMARK, HEXAGON ICONS & AVATARS
 // ============================================================================
 
 const RobloxWordmark = ({ assets }) => {
@@ -208,7 +195,7 @@ const RobloxWordmark = ({ assets }) => {
         src={assets.logoUrl}
         alt="Roblox"
         onError={() => setImgErr(true)}
-        className={`h-[21px] w-auto object-contain select-none ${
+        className={`h-[22px] w-auto object-contain select-none ${
           assets.logoInvert ? 'brightness-0 invert' : ''
         }`}
       />
@@ -216,11 +203,11 @@ const RobloxWordmark = ({ assets }) => {
   }
 
   return (
-    <div className="flex items-center select-none font-black text-[20px] tracking-[-0.04em] text-white leading-none">
+    <div className="flex items-center select-none font-black text-[22px] tracking-[-0.04em] text-white leading-none">
       <span>R</span>
       <svg
         viewBox="0 0 24 24"
-        className="w-[18px] h-[18px] mx-[1px]"
+        className="w-[19px] h-[19px] mx-[1px]"
         fill="none"
         aria-hidden="true"
       >
@@ -266,7 +253,6 @@ const RobuxIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
     );
   }
 
-  // Official Roblox 2019-style rounded hexagon nut with inner hex & solid center square
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <path
@@ -286,7 +272,8 @@ const RobuxIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
   );
 };
 
-const PlusBadgeIcon = ({ className = 'w-4 h-4', customUrl = '' }) => {
+/** Exact Hexagon 'P' Roblox Plus Icon matching your screenshots */
+const PlusHexIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
   const [imgErr, setImgErr] = useState(false);
 
   useEffect(() => {
@@ -306,9 +293,14 @@ const PlusBadgeIcon = ({ className = 'w-4 h-4', customUrl = '' }) => {
 
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.9" />
       <path
-        d="M9.3 16.6V7.5h3.55c1.85 0 3.05 1.02 3.05 2.78 0 1.78-1.2 2.82-3.05 2.82h-1.6v3.5H9.3Zm1.95-5.12h1.45c.82 0 1.28-.45 1.28-1.2 0-.74-.46-1.16-1.28-1.16h-1.45v2.36Z"
+        d="M10.75 2.4a2.5 2.5 0 0 1 2.5 0l6.2 3.58a2.5 2.5 0 0 1 1.25 2.17v7.7a2.5 2.5 0 0 1-1.25 2.17l-6.2 3.58a2.5 2.5 0 0 1-2.5 0l-6.2-3.58A2.5 2.5 0 0 1 3.3 15.85v-7.7a2.5 2.5 0 0 1 1.25-2.17l6.2-3.58Z"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.4 16.4V7.7h3.4c1.75 0 2.9.98 2.9 2.65 0 1.7-1.15 2.68-2.9 2.68h-1.5v3.37H9.4Zm1.9-4.9h1.35c.78 0 1.22-.42 1.22-1.13 0-.7-.44-1.1-1.22-1.1H11.3v2.23Z"
         fill="currentColor"
       />
     </svg>
@@ -323,7 +315,11 @@ const AvatarCircle = ({ avatarUrl, name, size = 'md' }) => {
   }, [avatarUrl]);
 
   const sizeCls =
-    size === 'sm' ? 'w-7 h-7' : size === 'lg' ? 'w-14 h-14' : 'w-10 h-10';
+    size === 'sm'
+      ? 'w-7 h-7'
+      : size === 'lg'
+      ? 'w-14 h-14'
+      : 'w-10 h-10';
 
   if (avatarUrl && !imgErr) {
     return (
@@ -343,7 +339,7 @@ const AvatarCircle = ({ avatarUrl, name, size = 'md' }) => {
   const initial = (name || '?').slice(0, 1).toUpperCase();
   return (
     <div
-      className={`${sizeCls} rounded-full overflow-hidden shrink-0 border border-white/12 bg-[#2A2D36] flex items-center justify-center text-[13px] font-bold text-[#D5D7DD]`}
+      className={`${sizeCls} rounded-full overflow-hidden shrink-0 border border-white/12 bg-[#2A2D36] flex items-center justify-center text-[14px] font-bold text-[#D5D7DD]`}
     >
       {initial}
     </div>
@@ -373,6 +369,9 @@ export default function App() {
     loadLS(STORAGE_KEYS.HISTORY, [])
   );
 
+  // FAQ open index
+  const [openFaq, setOpenFaq] = useState(null);
+
   // Modals & UI states
   const [sendModalOpen, setSendModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
@@ -396,8 +395,6 @@ export default function App() {
   const [profileUsernameInput, setProfileUsernameInput] = useState(profile.username);
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [quickAddUsername, setQuickAddUsername] = useState('');
-  const [gamePassInput, setGamePassInput] = useState(assets.entrenchedGamePassId || '');
-  const [isLoadingGamePass, setIsLoadingGamePass] = useState(false);
 
   const searchInputRef = useRef(null);
 
@@ -421,7 +418,7 @@ export default function App() {
     }
   }, []);
 
-  // Auto-load REAL Roblox profile + REAL Roblox friends list for danielparent004
+  // Auto-load REAL profile + REAL friends (or real random newer players)
   useEffect(() => {
     const controller = new AbortController();
     setIsLoadingFriends(true);
@@ -551,7 +548,6 @@ export default function App() {
   const openSettingsModal = () => {
     setBalanceInput(String(balance));
     setProfileUsernameInput(profile.username);
-    setGamePassInput(assets.entrenchedGamePassId || '');
     setSettingsModalOpen(true);
   };
 
@@ -581,26 +577,9 @@ export default function App() {
         setFriends(data.friends);
         setTotalFriendsCount(data.totalFriends || data.friends.length);
       }
-      showToast(`Synced ${data.profile.displayName} & real friends!`);
+      showToast(`Synced ${data.profile.displayName}!`);
     } else {
       showToast(`Could not find Roblox user "${clean}"`);
-    }
-  };
-
-  const handleFetchGamePass = async () => {
-    if (!gamePassInput.trim()) return;
-    setIsLoadingGamePass(true);
-    const url = await fetchGamePassIcon(gamePassInput);
-    setIsLoadingGamePass(false);
-    if (url) {
-      setAssets((prev) => ({
-        ...prev,
-        entrenchedIconUrl: url,
-        entrenchedGamePassId: gamePassInput.trim(),
-      }));
-      showToast('Entrenched Game Pass icon updated!');
-    } else {
-      showToast('Could not find Game Pass icon for that ID');
     }
   };
 
@@ -661,7 +640,6 @@ export default function App() {
       setHistory((prev) => [tx, ...prev]);
       setIsSending(false);
 
-      // Return straight to Send search screen with confirmation under search box
       setSelectedFriend(null);
       setFriendSearch('');
       setSendAmount('');
@@ -679,9 +657,9 @@ export default function App() {
     { label: 'Profile', icon: User },
     {
       label: 'Roblox Plus',
-      icon: (props) => <PlusBadgeIcon {...props} customUrl={assets.plusIconUrl} />,
+      icon: (props) => <PlusHexIcon {...props} customUrl={assets.plusIconUrl} />,
     },
-    { label: 'Messages', icon: MessageSquare, badge: '2' },
+    { label: 'Messages', icon: MessageSquare, badge: '1' },
     { label: 'Friends', icon: Users, onClick: openSendModal },
     { label: 'Avatar', icon: Shirt },
     { label: 'Inventory', icon: Backpack },
@@ -700,10 +678,10 @@ export default function App() {
       }}
     >
       {/* ====================================================================
-          TOP NAVIGATION BAR
+          TOP NAVIGATION BAR (Matches Roblox Exact Height & Spacing)
          ==================================================================== */}
-      <header className="sticky top-0 z-40 h-11 bg-[#191B1F] border-b border-[#272A32] px-3 sm:px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-4 lg:gap-6 min-w-0">
+      <header className="sticky top-0 z-40 h-12 bg-[#191B1F] border-b border-[#272A32] px-4 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-6 lg:gap-8 min-w-0">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen((p) => !p)}
@@ -721,7 +699,7 @@ export default function App() {
             <RobloxWordmark assets={assets} />
           </button>
 
-          <nav className="hidden md:flex items-center gap-5 text-[14px] font-semibold text-[#D5D7DD]">
+          <nav className="hidden md:flex items-center gap-7 text-[15px] font-bold text-[#E4E6EB]">
             <button type="button" className="hover:text-white transition-colors cursor-pointer">
               Charts
             </button>
@@ -731,10 +709,7 @@ export default function App() {
             <button type="button" className="hover:text-white transition-colors cursor-pointer">
               Create
             </button>
-            <button
-              type="button"
-              className="text-white font-bold border-b-2 border-white py-[10px] -mb-[2px] cursor-pointer"
-            >
+            <button type="button" className="text-white cursor-pointer">
               Robux
             </button>
           </nav>
@@ -746,12 +721,12 @@ export default function App() {
               placeholder="Search"
               onClick={openSendModal}
               readOnly
-              className="w-full h-[30px] pl-9 pr-3 rounded-[8px] bg-[#111216] border border-[#323540] text-[13px] text-white placeholder:text-[#8E929E] focus:outline-none focus:border-[#5C6170] cursor-pointer"
+              className="w-full h-8 pl-9 pr-3 rounded-[8px] bg-[#121215] border border-[#343742] text-[14px] text-white placeholder:text-[#9A9EA9] focus:outline-none focus:border-[#5C6170] cursor-pointer"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+        <div className="flex items-center gap-3.5 sm:gap-4 shrink-0">
           <button
             type="button"
             onClick={openSettingsModal}
@@ -763,38 +738,34 @@ export default function App() {
               name={profile.displayName}
               size="sm"
             />
-            <span className="text-[13px] font-semibold text-white max-w-[110px] truncate">
+            <span className="text-[13px] font-bold text-white max-w-[120px] truncate">
               {profile.displayName}
             </span>
-            <PlusBadgeIcon
-              className="w-3.5 h-3.5 text-[#A5A9B5]"
-              customUrl={assets.plusIconUrl}
-            />
           </button>
 
           <button
             type="button"
             onClick={() => setHistoryModalOpen(true)}
-            className="relative p-1.5 rounded-lg text-[#D5D7DD] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="relative p-1.5 rounded-lg text-[#E4E6EB] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             title="Notifications"
           >
-            <Bell className="w-[18px] h-[18px]" />
+            <Bell className="w-5 h-5" />
             {history.length > 0 && (
-              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[#335FFF]" />
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#335FFF]" />
             )}
           </button>
 
           <button
             type="button"
             onClick={openSettingsModal}
-            className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-1.5 py-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
             title="Robux Balance"
           >
             <RobuxIcon
-              className="w-[19px] h-[19px] text-white"
+              className="w-[22px] h-[22px] text-white"
               customUrl={assets.robuxIconUrl}
             />
-            <span className="text-[14px] font-bold text-white tabular-nums">
+            <span className="text-[15px] font-bold text-white tabular-nums">
               {formatNum(balance)}
             </span>
           </button>
@@ -802,10 +773,10 @@ export default function App() {
           <button
             type="button"
             onClick={openSettingsModal}
-            className="p-1.5 rounded-lg text-[#D5D7DD] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#E4E6EB] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             title="Settings & Custom Icons"
           >
-            <Settings className="w-[18px] h-[18px]" />
+            <Settings className="w-5 h-5" />
           </button>
         </div>
       </header>
@@ -821,42 +792,39 @@ export default function App() {
           />
         )}
 
+        {/* LEFT SIDEBAR (Matches Roblox's larger 230px sidebar) */}
         <aside
-          className={`fixed lg:sticky top-11 left-0 z-30 h-[calc(100vh-2.75rem)] w-[205px] shrink-0 bg-[#121215] border-r border-[#23252C] flex flex-col justify-between overflow-y-auto transition-transform duration-200 ${
+          className={`fixed lg:sticky top-12 left-0 z-30 h-[calc(100vh-3rem)] w-[235px] shrink-0 bg-[#121215] border-r border-[#23252C] flex flex-col justify-between overflow-y-auto transition-transform duration-200 ${
             mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           }`}
         >
-          <div className="p-2.5 space-y-1">
+          <div className="p-3.5 space-y-2">
+            {/* Profile Header */}
             <button
               type="button"
               onClick={openSettingsModal}
-              className="w-full flex items-center justify-between gap-2 px-1.5 py-2 mb-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer text-left"
+              className="w-full flex items-center gap-3 px-1 py-2 mb-2 rounded-lg hover:bg-white/5 transition-colors cursor-pointer text-left"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <AvatarCircle
-                  avatarUrl={profile.avatarUrl}
-                  name={profile.displayName}
-                  size="md"
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <span className="text-[14px] font-bold text-white truncate">
-                      {profile.displayName}
-                    </span>
-                    <PlusBadgeIcon
-                      className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
-                      customUrl={assets.plusIconUrl}
-                    />
-                  </div>
-                  <p className="text-[12px] text-[#9A9EA9] truncate">
-                    @{profile.username}
-                  </p>
-                </div>
+              <AvatarCircle
+                avatarUrl={profile.avatarUrl}
+                name={profile.displayName}
+                size="lg"
+              />
+              <div className="min-w-0">
+                <p className="text-[15px] font-bold text-white truncate">
+                  {profile.displayName}
+                </p>
+                <p className="text-[13px] text-[#B8BCC6] truncate">
+                  @{profile.username}
+                </p>
+                <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#24262E] text-[11px] font-bold text-[#D5D7DD]">
+                  Plus
+                </span>
               </div>
-              <ChevronDown className="w-4 h-4 text-[#9A9EA9] shrink-0" />
             </button>
 
-            <nav className="space-y-0.5">
+            {/* Navigation Items */}
+            <nav className="space-y-1">
               {sidebarItems.map((item) => {
                 const IconComp = item.icon;
                 return (
@@ -867,10 +835,10 @@ export default function App() {
                       setMobileSidebarOpen(false);
                       if (item.onClick) item.onClick();
                     }}
-                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13.5px] font-medium text-[#E4E6EB] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[15px] font-bold text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                   >
-                    <span className="flex items-center gap-3">
-                      <IconComp className="w-[18px] h-[18px] text-[#D5D7DD]" />
+                    <span className="flex items-center gap-3.5">
+                      <IconComp className="w-[22px] h-[22px] text-[#E4E6EB] stroke-[1.9]" />
                       <span>{item.label}</span>
                     </span>
                     {item.badge && (
@@ -882,31 +850,36 @@ export default function App() {
                 );
               })}
             </nav>
-          </div>
 
-          <div className="p-2.5 pt-1">
-            <div
-              onClick={openSettingsModal}
-              className="rounded-xl overflow-hidden border border-[#2A2D36] bg-gradient-to-b from-[#1B1D24] via-[#14151A] to-white cursor-pointer"
-            >
-              <div className="h-20 relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#0B0C10] via-[#1C222B] to-[#0E1814]">
-                <div className="w-16 h-16 rounded-full bg-emerald-500/20 blur-xl absolute -left-2 top-2" />
-                <div className="w-12 h-12 rounded-2xl border-4 border-white/15 bg-black/70 rotate-12 shadow-2xl" />
-                <div className="w-9 h-9 rounded-full border-2 border-emerald-400/40 bg-black/80 -ml-4 mt-4" />
-              </div>
-              <div className="bg-white py-1.5 text-center">
-                <span className="text-[#121215] font-extrabold text-[14px] tracking-tight">
-                  CHECK OUT
-                </span>
+            {/* Sidebar Roblox Plus Promo Card (exact match to screenshots) */}
+            <div className="pt-3">
+              <div className="rounded-xl border border-[#2A2C35] bg-[#16171C] p-3.5 space-y-2.5">
+                <PlusHexIcon
+                  className="w-5 h-5 text-[#E4E6EB]"
+                  customUrl={assets.plusIconUrl}
+                />
+                <p className="text-[13px] font-medium text-[#E4E6EB] leading-snug">
+                  More fun for less Robux. Subscribe to Roblox Plus.
+                </p>
+                <button
+                  type="button"
+                  onClick={openSendModal}
+                  className="text-[13px] font-bold text-white underline underline-offset-4 hover:text-[#D5D7DD] cursor-pointer"
+                >
+                  Subscribe
+                </button>
               </div>
             </div>
           </div>
         </aside>
 
-        {/* MAIN CONTENT AREA */}
-        <main className="flex-1 min-w-0 relative overflow-x-hidden pb-20">
+        {/* ==================================================================
+            MAIN CONTENT AREA
+           ================================================================== */}
+        <main className="flex-1 min-w-0 relative overflow-x-hidden pb-14">
+          {/* Subtle Wireframe Background */}
           <div
-            className="absolute inset-x-0 top-0 h-[340px] pointer-events-none opacity-25"
+            className="absolute inset-x-0 top-0 h-[360px] pointer-events-none opacity-25"
             style={{
               backgroundImage:
                 'radial-gradient(circle at 50% 25%, rgba(255,255,255,0.08) 0%, transparent 62%), linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
@@ -915,18 +888,18 @@ export default function App() {
           />
 
           {/* Top-Right Floating Robux + Send Pill */}
-          <div className="relative z-10 flex justify-end px-4 sm:px-7 pt-4">
-            <div className="inline-flex items-center gap-3.5 pl-4 pr-2 py-1.5 rounded-full bg-[#191B20] border border-[#2A2D35] shadow-lg">
+          <div className="relative z-10 flex justify-end px-4 sm:px-8 pt-4">
+            <div className="inline-flex items-center gap-4 pl-4 pr-2.5 py-2 rounded-full bg-[#1A1C22] border border-[#2A2D36] shadow-lg">
               <button
                 type="button"
                 onClick={openSettingsModal}
                 className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
               >
                 <RobuxIcon
-                  className="w-5 h-5 text-white"
+                  className="w-6 h-6 text-white"
                   customUrl={assets.robuxIconUrl}
                 />
-                <span className="text-[17px] font-extrabold text-white tabular-nums leading-none">
+                <span className="text-[22px] font-extrabold text-white tabular-nums leading-none">
                   {formatNum(balance)}
                 </span>
               </button>
@@ -942,65 +915,129 @@ export default function App() {
             </div>
           </div>
 
-          <div className="relative z-10 max-w-[780px] mx-auto px-4 sm:px-6">
-            <div className="text-center pt-5 pb-10 sm:pt-7 sm:pb-12">
-              <h1 className="text-[32px] sm:text-[42px] font-extrabold tracking-tight text-white leading-[1.12]">
+          <div className="relative z-10 max-w-[820px] mx-auto px-4 sm:px-6">
+            {/* Hero Title */}
+            <div className="text-center pt-6 pb-12 sm:pt-8 sm:pb-14">
+              <h1 className="text-[38px] sm:text-[50px] font-extrabold tracking-tight text-white leading-[1.08]">
                 Enjoy up to 25%
                 <br />
                 more Robux
               </h1>
             </div>
 
-            {/* SECTION 1: NEW ON ROBLOX */}
-            <section className="mb-10">
-              <div className="flex items-center justify-between mb-3.5">
-                <div className="flex items-center gap-2">
-                  <PlusBadgeIcon
-                    className="w-5 h-5 text-[#D5D7DD]"
+            {/* ==============================================================
+                SECTION 1: ROBUX PACKAGES (Unified Card matching screenshot)
+               ============================================================== */}
+            <section className="mb-12">
+              <h2 className="text-[22px] font-extrabold text-white tracking-tight mb-4">
+                Robux packages
+              </h2>
+
+              <div className="bg-[#16171C] border border-[#262932] rounded-2xl px-6 py-3 divide-y divide-white/[0.05]">
+                {ALL_PACKAGES.map((pkg) => (
+                  <div
+                    key={pkg.robux}
+                    className="py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3.5 flex-wrap">
+                      <div className="flex items-center gap-2.5 min-w-[125px]">
+                        <RobuxIcon
+                          className="w-6 h-6 text-white shrink-0"
+                          customUrl={assets.robuxIconUrl}
+                        />
+                        <span className="text-[24px] font-extrabold text-white tabular-nums tracking-tight">
+                          {formatNum(pkg.robux)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-[#9A9EA9] line-through text-[16px] font-semibold">
+                        <RobuxIcon
+                          className="w-4 h-4 opacity-75"
+                          customUrl={assets.robuxIconUrl}
+                        />
+                        <span className="tabular-nums">{formatNum(pkg.oldRobux)}</span>
+                      </div>
+
+                      <span className="px-3 py-1 rounded-full bg-[#242730] text-[#E4E6EB] text-[12px] font-bold">
+                        {pkg.bonus}
+                      </span>
+
+                      {pkg.forYou && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#242730] text-[#E4E6EB] text-[12px] font-bold">
+                          <Star className="w-3.5 h-3.5 fill-current" />
+                          For you
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleBuyPackage(pkg.robux)}
+                      className={`w-full sm:w-44 h-11 rounded-[10px] text-white text-[14px] font-bold transition-colors cursor-pointer shrink-0 ${
+                        pkg.forYou
+                          ? 'bg-[#335FFF] hover:bg-[#2952E3]'
+                          : 'bg-[#2B2E36] hover:bg-[#373B46]'
+                      }`}
+                    >
+                      {pkg.price}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* ==============================================================
+                SECTION 2: NEW ON ROBLOX
+               ============================================================== */}
+            <section className="mb-12">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2.5">
+                  <PlusHexIcon
+                    className="w-6 h-6 text-white"
                     customUrl={assets.plusIconUrl}
                   />
-                  <h2 className="text-[19px] font-bold text-white tracking-tight">
+                  <h2 className="text-[22px] font-extrabold text-white tracking-tight">
                     New on Roblox
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={openSettingsModal}
-                  className="text-[13px] font-semibold text-[#D5D7DD] underline underline-offset-4 hover:text-white cursor-pointer"
+                  className="text-[14px] font-semibold text-[#E4E6EB] underline underline-offset-4 hover:text-white cursor-pointer"
                 >
                   Learn more
                 </button>
               </div>
 
               <div className="relative">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className="bg-[#181A1F] border border-[#282B33] rounded-2xl p-4 flex flex-col justify-between">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  <div className="bg-[#16171C] border border-[#282B33] rounded-2xl p-4.5 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <span className="text-[14px] font-bold text-white">
+                        <span className="text-[15px] font-bold text-white">
                           Roblox Plus
                         </span>
-                        <span className="text-[13px] font-bold text-white">$4.99</span>
+                        <span className="text-[14px] font-bold text-white">$4.99</span>
                       </div>
 
-                      <ul className="space-y-3 text-[12px] text-[#C5C8D1] mb-5">
+                      <ul className="space-y-3 text-[13px] text-[#D5D7DD] mb-6">
                         <li className="flex items-start gap-2.5">
-                          <Tag className="w-4 h-4 text-[#9A9EA9] shrink-0 mt-0.5" />
+                          <Tag className="w-4 h-4 text-[#B8BCC6] shrink-0 mt-0.5" />
                           <span>Up to 20% off on items and avatars</span>
                         </li>
                         <li className="flex items-start gap-2.5">
-                          <Gamepad2 className="w-4 h-4 text-[#9A9EA9] shrink-0 mt-0.5" />
+                          <Gamepad2 className="w-4 h-4 text-[#B8BCC6] shrink-0 mt-0.5" />
                           <span>Free private servers</span>
                         </li>
                         <li className="flex items-start gap-2.5">
                           <RobuxIcon
-                            className="w-4 h-4 text-[#9A9EA9] shrink-0 mt-0.5"
+                            className="w-4 h-4 text-[#B8BCC6] shrink-0 mt-0.5"
                             customUrl={assets.robuxIconUrl}
                           />
                           <span>Send Robux for free</span>
                         </li>
                         <li className="flex items-start gap-2.5">
-                          <Paintbrush className="w-4 h-4 text-[#9A9EA9] shrink-0 mt-0.5" />
+                          <Paintbrush className="w-4 h-4 text-[#B8BCC6] shrink-0 mt-0.5" />
                           <span>Customize profile and app theme</span>
                         </li>
                       </ul>
@@ -1009,39 +1046,39 @@ export default function App() {
                     <button
                       type="button"
                       onClick={openSendModal}
-                      className="w-full h-10 rounded-[10px] bg-[#335FFF] hover:bg-[#2952E3] text-white text-[13px] font-bold transition-colors cursor-pointer"
+                      className="w-full h-11 rounded-[10px] bg-[#2B2E36] hover:bg-[#373B46] text-white text-[14px] font-bold transition-colors cursor-pointer"
                     >
                       $4.99/month
                     </button>
                   </div>
 
-                  <div className="bg-[#181A1F] border border-[#282B33] rounded-2xl p-4 flex flex-col justify-between">
+                  <div className="bg-[#16171C] border border-[#282B33] rounded-2xl p-4.5 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <span className="text-[14px] font-bold text-white">Plus 500</span>
-                        <div className="flex items-center gap-1.5 text-[13px]">
+                        <span className="text-[15px] font-bold text-white">Plus 500</span>
+                        <div className="flex items-center gap-1.5 text-[14px]">
                           <span className="text-[#8E929E] line-through">$9.98</span>
                           <span className="font-bold text-white">$8.99</span>
                         </div>
                       </div>
 
-                      <ul className="space-y-3 text-[12px] text-[#C5C8D1] mb-5">
+                      <ul className="space-y-3 text-[13px] text-[#D5D7DD] mb-6">
                         <li className="flex items-center gap-2.5">
-                          <PlusBadgeIcon
-                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                          <PlusHexIcon
+                            className="w-4 h-4 text-[#B8BCC6] shrink-0"
                             customUrl={assets.plusIconUrl}
                           />
                           <span>Everything in Plus</span>
                         </li>
                         <li className="flex items-center gap-2.5">
                           <RobuxIcon
-                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                            className="w-4 h-4 text-[#B8BCC6] shrink-0"
                             customUrl={assets.robuxIconUrl}
                           />
                           <span>+500 Robux every month</span>
                         </li>
                         <li className="flex items-center gap-2.5">
-                          <PiggyBank className="w-4 h-4 text-[#9A9EA9] shrink-0" />
+                          <PiggyBank className="w-4 h-4 text-[#B8BCC6] shrink-0" />
                           <span>$9.98 total value</span>
                         </li>
                       </ul>
@@ -1050,39 +1087,39 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleBuyPackage(500)}
-                      className="w-full h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#363A44] text-white text-[13px] font-bold transition-colors cursor-pointer"
+                      className="w-full h-11 rounded-[10px] bg-[#2B2E36] hover:bg-[#373B46] text-white text-[14px] font-bold transition-colors cursor-pointer"
                     >
                       $8.99/month
                     </button>
                   </div>
 
-                  <div className="bg-[#181A1F] border border-[#282B33] rounded-2xl p-4 flex flex-col justify-between">
+                  <div className="bg-[#16171C] border border-[#282B33] rounded-2xl p-4.5 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <span className="text-[14px] font-bold text-white">Plus 1000</span>
-                        <div className="flex items-center gap-1.5 text-[13px]">
+                        <span className="text-[15px] font-bold text-white">Plus 1000</span>
+                        <div className="flex items-center gap-1.5 text-[14px]">
                           <span className="text-[#8E929E] line-through">$14.98</span>
                           <span className="font-bold text-white">$12.99</span>
                         </div>
                       </div>
 
-                      <ul className="space-y-3 text-[12px] text-[#C5C8D1] mb-5">
+                      <ul className="space-y-3 text-[13px] text-[#D5D7DD] mb-6">
                         <li className="flex items-center gap-2.5">
-                          <PlusBadgeIcon
-                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                          <PlusHexIcon
+                            className="w-4 h-4 text-[#B8BCC6] shrink-0"
                             customUrl={assets.plusIconUrl}
                           />
                           <span>Everything in Plus</span>
                         </li>
                         <li className="flex items-center gap-2.5">
                           <RobuxIcon
-                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                            className="w-4 h-4 text-[#B8BCC6] shrink-0"
                             customUrl={assets.robuxIconUrl}
                           />
                           <span>+1,000 Robux every month</span>
                         </li>
                         <li className="flex items-center gap-2.5">
-                          <PiggyBank className="w-4 h-4 text-[#9A9EA9] shrink-0" />
+                          <PiggyBank className="w-4 h-4 text-[#B8BCC6] shrink-0" />
                           <span>$14.98 total value</span>
                         </li>
                       </ul>
@@ -1091,7 +1128,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleBuyPackage(1000)}
-                      className="w-full h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#363A44] text-white text-[13px] font-bold transition-colors cursor-pointer"
+                      className="w-full h-11 rounded-[10px] bg-[#2B2E36] hover:bg-[#373B46] text-white text-[14px] font-bold transition-colors cursor-pointer"
                     >
                       $12.99/month
                     </button>
@@ -1108,175 +1145,96 @@ export default function App() {
               </div>
             </section>
 
-            {/* SECTION 2: BONUS ITEM (ENTRENCHED) */}
-            <section className="mb-9">
-              <h2 className="text-[19px] font-bold text-white tracking-tight mb-3.5">
-                Bonus item we picked for you
+            {/* ==============================================================
+                SECTION 3: FAQ ACCORDION
+               ============================================================== */}
+            <section className="mb-14">
+              <h2 className="text-[22px] font-extrabold text-white tracking-tight mb-4">
+                FAQ
               </h2>
 
-              <div className="bg-[#16181D] border border-[#262932] rounded-2xl overflow-hidden">
-                <div className="relative px-5 py-4 border-b border-[#252831] bg-gradient-to-r from-[#1D1B22] via-[#26211F] to-[#232018] flex items-center gap-4 overflow-hidden">
-                  <div className="hidden sm:block absolute right-14 -top-4 w-36 h-28 bg-[#4A3B2C]/35 rotate-12 rounded-lg border border-white/5 pointer-events-none" />
-                  <div className="hidden sm:block absolute right-36 top-2 w-24 h-24 bg-[#2F4531]/35 -rotate-6 rounded-lg border border-white/5 pointer-events-none" />
-
-                  <button
-                    type="button"
-                    onClick={openSettingsModal}
-                    title="Click to customize Entrenched Game Pass icon"
-                    className="w-16 h-16 rounded-full border-2 border-[#7C2D36] bg-[#221824] flex items-center justify-center shrink-0 relative z-10 shadow-md overflow-hidden cursor-pointer"
-                  >
-                    {assets.entrenchedIconUrl ? (
-                      <img
-                        src={assets.entrenchedIconUrl}
-                        alt="Decoy Head"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-                        <rect width="64" height="64" fill="#221922" />
-                        <rect x="29" y="38" width="6" height="26" fill="#784E32" />
-                        <rect x="21" y="23" width="22" height="19" rx="5" fill="#E6C9A8" />
-                        <path d="M12 25 C14 14, 50 14, 52 25 Z" fill="#465242" />
-                        <ellipse cx="32" cy="25" rx="22" ry="3.5" fill="#384234" />
-                        <circle cx="27" cy="31" r="1.8" fill="#18181B" />
-                        <circle cx="37" cy="31" r="1.8" fill="#18181B" />
-                        <path
-                          d="M27 36 Q32 39 37 36"
-                          stroke="#18181B"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          fill="none"
-                        />
-                      </svg>
-                    )}
-                  </button>
-
-                  <div className="relative z-10">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[15px] font-extrabold text-white tracking-wide">
-                        ENTRENCHED
-                      </span>
-                      <span className="text-xs" aria-hidden="true">
-                        🌹
-                      </span>
-                      <Info className="w-3.5 h-3.5 text-[#9A9EA9]" />
-                    </div>
-                    <p className="text-[13px] text-[#C5C8D1] mt-0.5">Decoy Head</p>
-                  </div>
-                </div>
-
-                <div className="px-5 py-3 divide-y divide-white/[0.04]">
-                  {BONUS_PACKAGES.map((pkg) => (
+              <div className="space-y-3">
+                {FAQ_ITEMS.map((item, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
                     <div
-                      key={pkg.robux}
-                      className="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                      key={item.q}
+                      className="bg-[#16171C] border border-[#262932] rounded-xl overflow-hidden"
                     >
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <div className="flex items-center gap-2 min-w-[110px]">
-                          <RobuxIcon
-                            className="w-5 h-5 text-white shrink-0"
-                            customUrl={assets.robuxIconUrl}
-                          />
-                          <span className="text-[20px] font-extrabold text-white tabular-nums">
-                            {formatNum(pkg.robux)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1 text-[#8E929E] line-through text-[14px] font-semibold">
-                          <RobuxIcon
-                            className="w-3.5 h-3.5 opacity-70"
-                            customUrl={assets.robuxIconUrl}
-                          />
-                          <span className="tabular-nums">{formatNum(pkg.oldRobux)}</span>
-                        </div>
-
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#242730] text-[#C5C8D1] text-[11px] font-bold">
-                          {pkg.bonus}
-                        </span>
-                      </div>
-
                       <button
                         type="button"
-                        onClick={() => handleBuyPackage(pkg.robux)}
-                        className="w-full sm:w-44 h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#373B46] text-white text-[13px] font-bold transition-colors cursor-pointer shrink-0"
+                        onClick={() => setOpenFaq(isOpen ? null : idx)}
+                        className="w-full flex items-center justify-between px-5 py-4 text-left text-[15px] font-bold text-white hover:bg-white/[0.03] transition-colors cursor-pointer"
                       >
-                        {pkg.price}
+                        <span>{item.q}</span>
+                        <ChevronDown
+                          className={`w-5 h-5 text-[#B8BCC6] transition-transform ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
                       </button>
+                      {isOpen && (
+                        <div className="px-5 pb-4 text-[13.5px] text-[#B8BCC6] leading-relaxed">
+                          {item.a}
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             </section>
 
-            {/* SECTION 3: ROBUX PACKAGES */}
-            <section>
-              <h2 className="text-[19px] font-bold text-white tracking-tight mb-3.5">
-                Robux packages
-              </h2>
-
-              <div className="bg-[#16181D] border border-[#262932] rounded-2xl px-5 py-3 divide-y divide-white/[0.04]">
-                {STANDARD_PACKAGES.map((pkg) => (
-                  <div
-                    key={pkg.robux}
-                    className="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+            {/* ==============================================================
+                FOOTER (Matches Official Roblox Footer)
+               ============================================================== */}
+            <footer className="pt-4 border-t border-[#23252C] space-y-6">
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[14px] font-bold text-[#D5D7DD]">
+                {[
+                  'About Us',
+                  'Jobs',
+                  'Newsroom',
+                  'Parents',
+                  'Buy Gift Cards',
+                  'Help',
+                  'Terms',
+                  'Accessibility',
+                  'Privacy',
+                  'Your Privacy Choices',
+                  'Sitemap',
+                ].map((link) => (
+                  <button
+                    key={link}
+                    type="button"
+                    className="hover:text-white transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <div className="flex items-center gap-2 min-w-[110px]">
-                        <RobuxIcon
-                          className="w-5 h-5 text-white shrink-0"
-                          customUrl={assets.robuxIconUrl}
-                        />
-                        <span className="text-[20px] font-extrabold text-white tabular-nums">
-                          {formatNum(pkg.robux)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1 text-[#8E929E] line-through text-[14px] font-semibold">
-                        <RobuxIcon
-                          className="w-3.5 h-3.5 opacity-70"
-                          customUrl={assets.robuxIconUrl}
-                        />
-                        <span className="tabular-nums">{formatNum(pkg.oldRobux)}</span>
-                      </div>
-
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#242730] text-[#C5C8D1] text-[11px] font-bold">
-                        {pkg.bonus}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleBuyPackage(pkg.robux)}
-                      className="w-full sm:w-44 h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#373B46] text-white text-[13px] font-bold transition-colors cursor-pointer shrink-0"
-                    >
-                      {pkg.price}
-                    </button>
-                  </div>
+                    {link}
+                  </button>
                 ))}
               </div>
-            </section>
+
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[#23252C]">
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-between gap-6 px-3.5 py-2 rounded-lg bg-[#16171C] border border-[#323540] text-[13px] font-semibold text-white cursor-pointer"
+                >
+                  <span>English (United States)</span>
+                  <ChevronDown className="w-4 h-4 text-[#9A9EA9]" />
+                </button>
+
+                <p className="text-[11px] text-[#9A9EA9] text-center sm:text-left leading-relaxed max-w-[520px]">
+                  ©2026 Roblox Corporation. Roblox, the Roblox logo and Powering
+                  Imagination are among our registered and unregistered trademarks
+                  in the U.S. and other countries.
+                </p>
+              </div>
+            </footer>
           </div>
         </main>
       </div>
 
-      {/* BOTTOM-RIGHT FLOATING CHAT BAR */}
-      <button
-        type="button"
-        onClick={() => setHistoryModalOpen(true)}
-        className="fixed bottom-0 right-4 z-30 w-60 h-10 px-3.5 rounded-t-xl bg-[#1A1C22] border border-b-0 border-[#2C2F38] flex items-center justify-between shadow-2xl hover:bg-[#22252D] transition-colors cursor-pointer"
-      >
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] font-bold text-white">Chat</span>
-          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#2E313B] text-[#E4E6EB] text-[11px] font-bold flex items-center justify-center">
-            {Math.max(1, history.length)}
-          </span>
-        </div>
-        <SquarePen className="w-4 h-4 text-[#B8BCC6]" />
-      </button>
-
       {/* TOAST NOTIFICATION */}
       {toastMsg && (
-        <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-[#23262F] border border-[#383C4A] text-white text-[13px] font-semibold shadow-2xl flex items-center gap-2">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-[#23262F] border border-[#383C4A] text-white text-[13px] font-semibold shadow-2xl flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-[#00D26A] shrink-0" />
           <span>{toastMsg}</span>
         </div>
@@ -1312,7 +1270,7 @@ export default function App() {
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                 )}
-                <PlusBadgeIcon
+                <PlusHexIcon
                   className="w-5 h-5 text-white"
                   customUrl={assets.plusIconUrl}
                 />
@@ -1323,7 +1281,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openSettingsModal}
-                  className="flex items-center gap-1.5 text-[13px] font-bold text-white hover:opacity-80 cursor-pointer"
+                  className="flex items-center gap-1.5 text-[14px] font-bold text-white hover:opacity-80 cursor-pointer"
                 >
                   <RobuxIcon
                     className="w-4 h-4 text-white"
@@ -1343,7 +1301,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* STEP 1: SEARCH & REAL FRIENDS LIST */}
             {!selectedFriend && (
               <div className="px-5 pb-5 space-y-3.5">
                 <div className="relative">
@@ -1398,7 +1355,6 @@ export default function App() {
                 )}
 
                 <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-                  {/* LIVE ROBLOX RESULTS */}
                   {friendSearch.trim().length >= 2 && (
                     <div>
                       <p className="text-[12px] font-bold uppercase tracking-wider text-[#9A9EA9] mb-1.5 px-1">
@@ -1433,7 +1389,7 @@ export default function App() {
                                       <BadgeCheck className="w-4 h-4 text-[#335FFF] shrink-0" />
                                     )}
                                     {user.hasPlus && (
-                                      <PlusBadgeIcon
+                                      <PlusHexIcon
                                         className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
                                         customUrl={assets.plusIconUrl}
                                       />
@@ -1464,7 +1420,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* REAL MY FRIENDS LIST */}
                   <div>
                     <p className="text-[14px] font-bold text-white mb-2 px-1">
                       My friends ({totalFriendsCount})
@@ -1503,7 +1458,7 @@ export default function App() {
                                     <BadgeCheck className="w-4 h-4 text-[#335FFF] shrink-0" />
                                   )}
                                   {friend.hasPlus && (
-                                    <PlusBadgeIcon
+                                    <PlusHexIcon
                                       className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
                                       customUrl={assets.plusIconUrl}
                                     />
@@ -1524,7 +1479,6 @@ export default function App() {
               </div>
             )}
 
-            {/* STEP 2: ENTER AMOUNT */}
             {selectedFriend && (
               <form onSubmit={handleConfirmSend} className="px-5 pb-5 space-y-4">
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-[#14161A] border border-[#2A2D36]">
@@ -1542,7 +1496,7 @@ export default function App() {
                         <BadgeCheck className="w-4 h-4 text-[#335FFF] shrink-0" />
                       )}
                       {selectedFriend.hasPlus && (
-                        <PlusBadgeIcon
+                        <PlusHexIcon
                           className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
                           customUrl={assets.plusIconUrl}
                         />
@@ -1659,7 +1613,7 @@ export default function App() {
       )}
 
       {/* ====================================================================
-          MODAL 2: SETTINGS (BALANCE, ACCOUNT SYNC & CUSTOM OFFICIAL ICONS)
+          MODAL 2: SETTINGS (BALANCE, ACCOUNT SYNC & CUSTOM ICONS)
          ==================================================================== */}
       {settingsModalOpen && (
         <div
@@ -1686,7 +1640,6 @@ export default function App() {
             </div>
 
             <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
-              {/* Custom Robux Balance */}
               <form onSubmit={handleSaveBalance} className="space-y-3">
                 <label
                   htmlFor="custom-robux-input"
@@ -1732,7 +1685,6 @@ export default function App() {
                 </button>
               </form>
 
-              {/* Sync Roblox Account & Real Friends */}
               <form
                 onSubmit={handleSyncProfile}
                 className="pt-4 border-t border-[#2A2D36] space-y-2.5"
@@ -1762,7 +1714,6 @@ export default function App() {
                 </div>
               </form>
 
-              {/* Quick Add Real Friend */}
               <div className="pt-4 border-t border-[#2A2D36] space-y-2.5">
                 <label
                   htmlFor="quick-add-friend"
@@ -1789,12 +1740,11 @@ export default function App() {
                 </div>
               </div>
 
-              {/* CUSTOM OFFICIAL ICONS (URL OR FILE UPLOAD) */}
               <div className="pt-4 border-t border-[#2A2D36] space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-[12px] font-bold text-white">
                     <ImageIcon className="w-3.5 h-3.5 text-[#9A9EA9]" />
-                    Custom Icons &amp; Logo (Paste URL or Upload PNG/SVG)
+                    Custom Icons &amp; Logo (URL or Upload)
                   </span>
                   <button
                     type="button"
@@ -1813,7 +1763,6 @@ export default function App() {
                   { key: 'logoUrl', label: 'Roblox Wordmark Logo' },
                   { key: 'robuxIconUrl', label: 'Robux Icon' },
                   { key: 'plusIconUrl', label: 'Roblox Plus Icon' },
-                  { key: 'entrenchedIconUrl', label: 'Entrenched Decoy Head Icon' },
                 ].map((item) => (
                   <div key={item.key} className="space-y-1">
                     <label className="block text-[11px] font-semibold text-[#9A9EA9]">
@@ -1845,30 +1794,6 @@ export default function App() {
                     </div>
                   </div>
                 ))}
-
-                {/* Grab real Entrenched Game Pass icon by Roblox Game Pass ID */}
-                <div className="space-y-1 pt-1">
-                  <label className="block text-[11px] font-semibold text-[#9A9EA9]">
-                    Or Fetch Real Game Pass Icon by Roblox Game Pass ID
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Game Pass ID (e.g. 12345678)"
-                      value={gamePassInput}
-                      onChange={(e) => setGamePassInput(e.target.value)}
-                      className="flex-1 h-9 px-3 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[12px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
-                    />
-                    <button
-                      type="button"
-                      disabled={isLoadingGamePass}
-                      onClick={handleFetchGamePass}
-                      className="px-3 h-9 rounded-xl bg-[#2B2E36] hover:bg-[#373B46] text-white text-[12px] font-bold cursor-pointer shrink-0 disabled:opacity-60"
-                    >
-                      {isLoadingGamePass ? '...' : 'Fetch'}
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
