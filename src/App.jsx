@@ -41,11 +41,11 @@ import {
 // ============================================================================
 
 const STORAGE_KEYS = {
-  BALANCE: 'rblx_dark_balance_goata_v4',
-  FRIENDS: 'rblx_dark_friends_goata_v4',
-  HISTORY: 'rblx_dark_history_goata_v4',
-  PROFILE: 'rblx_dark_profile_goata_v4',
-  ASSETS: 'rblx_dark_assets_goata_v4',
+  BALANCE: 'rblx_dark_balance_goata_v5',
+  FRIENDS: 'rblx_dark_friends_goata_v5',
+  HISTORY: 'rblx_dark_history_goata_v5',
+  PROFILE: 'rblx_dark_profile_goata_v5',
+  ASSETS: 'rblx_dark_assets_goata_v5',
 };
 
 const DEFAULT_PROFILE = {
