@@ -32,32 +32,48 @@ import {
   History,
   Trash2,
   BadgeCheck,
+  Image as ImageIcon,
+  RotateCcw,
 } from 'lucide-react';
 
 // ============================================================================
-// 1. INITIAL DATA & CONSTANTS
+// 1. INITIAL DATA & STORAGE KEYS
 // ============================================================================
 
 const STORAGE_KEYS = {
-  BALANCE: 'rblx_dark_balance_goata_v5',
-  FRIENDS: 'rblx_dark_friends_goata_v5',
-  HISTORY: 'rblx_dark_history_goata_v5',
-  PROFILE: 'rblx_dark_profile_goata_v5',
+  BALANCE: 'rblx_dark_balance_goata_v4',
+  FRIENDS: 'rblx_dark_friends_goata_v4',
+  HISTORY: 'rblx_dark_history_goata_v4',
+  PROFILE: 'rblx_dark_profile_goata_v4',
+  ASSETS: 'rblx_dark_assets_goata_v4',
 };
 
 const DEFAULT_PROFILE = {
   displayName: 'Goata',
   username: 'danielparent004',
-  avatarUrl: undefined,
+  avatarUrl: '',
 };
 
-const DEFAULT_FRIENDS = [
-  { id: 'f_1', username: 'whamzgod', displayName: 'whamzgod', hasPlus: true, avatarStyle: 'dark' },
-  { id: 'f_2', username: 'EGGICKAL', displayName: 'EGGICKAL', hasPlus: true, avatarStyle: 'red' },
-  { id: 'f_3', username: 'MJ_istheking', displayName: 'MJ_istheking', hasPlus: false, avatarStyle: 'blue' },
-  { id: 'f_4', username: 'Jayplayz', displayName: 'Jayplayz', hasPlus: false, avatarStyle: 'tan' },
-  { id: 'f_5', username: 'KiraVortex', displayName: 'KiraVortex', hasPlus: true, avatarStyle: 'purple' },
-  { id: 'f_6', username: 'BloxMaverick', displayName: 'BloxMaverick', hasPlus: false, avatarStyle: 'green' },
+const DEFAULT_ASSETS = {
+  // Official 2022 Roblox wordmark (inverted to crisp white in CSS)
+  logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Roblox_Logo_2022.svg',
+  logoInvert: true,
+  robuxIconUrl: '',
+  plusIconUrl: '',
+  entrenchedIconUrl: '',
+  entrenchedGamePassId: '',
+};
+
+// Real existing Roblox accounts used only as fallback if the user's real friends list is empty
+const REAL_FALLBACK_USERNAMES = [
+  'TomiRropa',
+  'MJ_istheking',
+  'Jayplayz',
+  'KreekCraft',
+  'Builderman',
+  'Shedletsky',
+  'Stickmasterluke',
+  'Linkmon99',
 ];
 
 const BONUS_PACKAGES = [
@@ -74,10 +90,8 @@ const STANDARD_PACKAGES = [
   { robux: 500, oldRobux: 400, bonus: '+ 100 more', price: '$4.99' },
 ];
 
-const AVATAR_STYLES = ['dark', 'red', 'blue', 'tan', 'purple', 'green', 'orange'];
-
 // ============================================================================
-// 2. UTILITIES & LIVE ROBLOX API (VIA ROPROXY)
+// 2. UTILITIES & API CALLS (/api/roblox)
 // ============================================================================
 
 function formatNum(n) {
@@ -97,36 +111,28 @@ function saveLS(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage quota or private-mode errors
+    // ignore storage quota errors
   }
 }
 
-function pickStyle(seed) {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-  }
-  return AVATAR_STYLES[Math.abs(hash) % AVATAR_STYLES.length];
-}
-
-async function fetchRobloxHeadshots(userIds, signal) {
-  if (!userIds || userIds.length === 0) return {};
+async function fetchProfileAndFriends(username, signal) {
   try {
-    const url = `https://thumbnails.roproxy.com/v1/users/avatar-headshot?userIds=${userIds.join(
-      ','
-    )}&size=150x150&format=Png&isCircular=false`;
-    const res = await fetch(url, { signal });
-    if (!res.ok) return {};
+    const res = await fetch(
+      `/api/roblox?action=friends&username=${encodeURIComponent(username)}`,
+      { signal }
+    );
+    if (!res.ok) return null;
     const json = await res.json();
-    const map = {};
-    for (const item of json?.data ?? []) {
-      if (item?.targetId && item?.imageUrl) {
-        map[item.targetId] = item.imageUrl;
-      }
-    }
-    return map;
+    return {
+      profile: json?.profile || null,
+      totalFriends: json?.totalFriends || 0,
+      friends: (json?.friends || []).map((f) => ({
+        ...f,
+        hasPlus: (f.robloxId || 0) % 3 === 0,
+      })),
+    };
   } catch {
-    return {};
+    return null;
   }
 }
 
@@ -146,7 +152,6 @@ async function lookupExactRobloxUsers(usernames, signal) {
     return (json?.users ?? []).map((u) => ({
       ...u,
       hasPlus: (u.robloxId || 0) % 3 === 0,
-      avatarStyle: pickStyle(u.username),
     }));
   } catch {
     return [];
@@ -167,176 +172,167 @@ async function searchRobloxUsers(query, signal) {
     return (json?.users ?? []).map((u) => ({
       ...u,
       hasPlus: (u.robloxId || 0) % 3 === 0,
-      avatarStyle: pickStyle(u.username),
     }));
   } catch {
     return [];
   }
 }
 
+async function fetchGamePassIcon(gamePassId) {
+  const clean = String(gamePassId || '').replace(/[^0-9]/g, '');
+  if (!clean) return null;
+  try {
+    const res = await fetch(`/api/roblox?action=gamepass&gamePassId=${clean}`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.imageUrl || null;
+  } catch {
+    return null;
+  }
+}
+
 // ============================================================================
-// 3. EXACT ROBLOX SVG ICONS & AVATARS
+// 3. OFFICIAL ROBLOX LOGO, ICONS & AVATARS
 // ============================================================================
 
-/** Official Roblox wordmark with tilted square O and #191A1E inner cutout */
-function RobloxWordmark() {
+const RobloxWordmark = ({ assets }) => {
+  const [imgErr, setImgErr] = useState(false);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [assets.logoUrl]);
+
+  if (assets.logoUrl && !imgErr) {
+    return (
+      <img
+        src={assets.logoUrl}
+        alt="Roblox"
+        onError={() => setImgErr(true)}
+        className={`h-[21px] w-auto object-contain select-none ${
+          assets.logoInvert ? 'brightness-0 invert' : ''
+        }`}
+      />
+    );
+  }
+
   return (
-    <div className="flex items-center select-none font-extrabold text-[19px] tracking-[-0.03em] text-white leading-none">
+    <div className="flex items-center select-none font-black text-[20px] tracking-[-0.04em] text-white leading-none">
       <span>R</span>
       <svg
         viewBox="0 0 24 24"
-        className="w-[17px] h-[17px] mx-[1px] -mt-[1px]"
+        className="w-[18px] h-[18px] mx-[1px]"
         fill="none"
         aria-hidden="true"
       >
         <rect
-          x="5"
-          y="2.5"
-          width="16"
-          height="16"
-          rx="1.1"
-          transform="rotate(14 5 2.5)"
+          x="5.5"
+          y="2.2"
+          width="15.5"
+          height="15.5"
+          rx="0.8"
+          transform="rotate(14 5.5 2.2)"
           fill="#FFFFFF"
         />
         <rect
-          x="10.2"
-          y="8.4"
-          width="4.4"
-          height="4.4"
-          rx="0.4"
-          transform="rotate(14 10.2 8.4)"
-          fill="#191A1E"
+          x="10.4"
+          y="8"
+          width="4.2"
+          height="4.2"
+          rx="0.2"
+          transform="rotate(14 10.4 8)"
+          fill="#191B1F"
         />
       </svg>
       <span>BLOX</span>
     </div>
   );
-}
+};
 
-/**
- * Exact official Roblox Robux currency symbol:
- * Vertical regular hexagon (pointy top & bottom, flat vertical left & right sides)
- * with slightly rounded corners, thick outer hexagonal stroke, subtle inner
- * hexagonal ring, and a crisp solid centered square.
- */
-function RobuxIcon({ className = 'w-5 h-5' }) {
+const RobuxIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
+  const [imgErr, setImgErr] = useState(false);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [customUrl]);
+
+  if (customUrl && !imgErr) {
+    return (
+      <img
+        src={customUrl}
+        alt="Robux"
+        onError={() => setImgErr(true)}
+        className={`${className} object-contain shrink-0`}
+      />
+    );
+  }
+
+  // Official Roblox 2019-style rounded hexagon nut with inner hex & solid center square
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      {/* Outer vertical regular hexagon with slightly rounded corners */}
       <path
-        d="M10.95 1.85C11.6 1.48 12.4 1.48 13.05 1.85L19.95 5.83C20.6 6.21 21 6.9 21 7.65V16.35C21 17.1 20.6 17.79 19.95 18.17L13.05 22.15C12.4 22.52 11.6 22.52 10.95 22.15L4.05 18.17C3.4 17.79 3 17.1 3 16.35V7.65C3 6.9 3.4 6.21 4.05 5.83L10.95 1.85Z"
+        d="M10.75 2.25a2.5 2.5 0 0 1 2.5 0l6.45 3.72a2.5 2.5 0 0 1 1.25 2.17v7.44a2.5 2.5 0 0 1-1.25 2.17l-6.45 3.72a2.5 2.5 0 0 1-2.5 0l-6.45-3.72a2.5 2.5 0 0 1-1.25-2.17V8.14a2.5 2.5 0 0 1 1.25-2.17l6.45-3.72Z"
         stroke="currentColor"
         strokeWidth="2.1"
         strokeLinejoin="round"
       />
-      {/* Subtle inner hexagonal ring */}
       <path
-        d="M11.3 4.8C11.73 4.55 12.27 4.55 12.7 4.8L17.45 7.55C17.88 7.8 18.15 8.26 18.15 8.76V15.24C18.15 15.74 17.88 16.2 17.45 16.45L12.7 19.2C12.27 19.45 11.73 19.45 11.3 19.2L6.55 16.45C6.12 16.2 5.85 15.74 5.85 15.24V8.76C5.85 8.26 6.12 7.8 6.55 7.55L11.3 4.8Z"
+        d="M12 5.45 17.65 8.7v6.6L12 18.55 6.35 15.3V8.7L12 5.45Z"
         stroke="currentColor"
-        strokeWidth="1.15"
+        strokeWidth="1.25"
         strokeLinejoin="round"
-        strokeOpacity="0.65"
       />
-      {/* Crisp solid centered square */}
-      <rect x="9.35" y="9.35" width="5.3" height="5.3" rx="0.85" fill="currentColor" />
+      <rect x="9.35" y="9.35" width="5.3" height="5.3" rx="0.9" fill="currentColor" />
     </svg>
   );
-}
+};
 
-/**
- * Exact official Roblox Plus / Premium badge icon:
- * Crisp circular ring containing the authentic geometric Roblox "P" emblem.
- */
-function PlusHexIcon({ className = 'w-4 h-4' }) {
+const PlusBadgeIcon = ({ className = 'w-4 h-4', customUrl = '' }) => {
+  const [imgErr, setImgErr] = useState(false);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [customUrl]);
+
+  if (customUrl && !imgErr) {
+    return (
+      <img
+        src={customUrl}
+        alt="Roblox Plus"
+        onError={() => setImgErr(true)}
+        className={`${className} object-contain shrink-0`}
+      />
+    );
+  }
+
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      {/* Crisp outer circular ring */}
-      <circle
-        cx="12"
-        cy="12"
-        r="9.75"
-        stroke="currentColor"
-        strokeWidth="2.1"
-      />
-      {/* Authentic geometric Roblox "P" emblem with clean negative space */}
+      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.9" />
       <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M8.5 7H13.4C15.55 7 17.1 8.42 17.1 10.45C17.1 12.48 15.55 13.9 13.4 13.9H11.15V17.2H8.5V7ZM11.15 9.25V11.65H13.15C13.98 11.65 14.5 11.18 14.5 10.45C14.5 9.72 13.98 9.25 13.15 9.25H11.15Z"
+        d="M9.3 16.6V7.5h3.55c1.85 0 3.05 1.02 3.05 2.78 0 1.78-1.2 2.82-3.05 2.82h-1.6v3.5H9.3Zm1.95-5.12h1.45c.82 0 1.28-.45 1.28-1.2 0-.74-.46-1.16-1.28-1.16h-1.45v2.36Z"
         fill="currentColor"
       />
     </svg>
   );
-}
+};
 
-/** Logged-in profile avatar with real headshot or straw-hat fallback */
-function ProfileAvatar({ profile, size = 'md' }) {
-  const [imgErr, setImgErr] = useState(false);
-  const cls = size === 'sm' ? 'w-7 h-7' : 'w-10 h-10';
-
-  useEffect(() => {
-    setImgErr(false);
-  }, [profile.avatarUrl]);
-
-  if (profile.avatarUrl && !imgErr) {
-    return (
-      <div
-        className={`${cls} rounded-full overflow-hidden shrink-0 border border-white/15 bg-[#2A2D34]`}
-      >
-        <img
-          src={profile.avatarUrl}
-          alt={profile.displayName}
-          onError={() => setImgErr(true)}
-          className="w-full h-full object-cover"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={`${cls} rounded-full overflow-hidden shrink-0 border border-white/15 bg-[#2B2520] flex items-center justify-center`}
-    >
-      <svg viewBox="0 0 48 48" className="w-full h-full" aria-hidden="true">
-        <rect width="48" height="48" fill="#3B312B" />
-        <ellipse cx="24" cy="17" rx="20" ry="7" fill="#D9A84E" />
-        <path d="M12 16 C12 7, 36 7, 36 16 Z" fill="#E6B85C" />
-        <rect x="12" y="13.5" width="24" height="3" fill="#B91C1C" />
-        <circle cx="24" cy="27" r="10.5" fill="#F1C29B" />
-        <path d="M13 24 C15 17, 33 17, 35 24 C31 20, 17 20, 13 24 Z" fill="#18181B" />
-        <circle cx="20" cy="26" r="1.4" fill="#111" />
-        <circle cx="28" cy="26" r="1.4" fill="#111" />
-        <path
-          d="M19 30.5 Q24 35.5 29 30.5 Z"
-          fill="#FFFFFF"
-          stroke="#18181B"
-          strokeWidth="1"
-        />
-        <path d="M9 48 C11 39, 37 39, 39 48 Z" fill="#991B1B" />
-      </svg>
-    </div>
-  );
-}
-
-/** Circular user headshot with real Roblox avatar or stylized Roblox SVG fallback */
-function UserAvatar({ user, size = 'md' }) {
+const AvatarCircle = ({ avatarUrl, name, size = 'md' }) => {
   const [imgErr, setImgErr] = useState(false);
 
   useEffect(() => {
     setImgErr(false);
-  }, [user.avatarUrl]);
+  }, [avatarUrl]);
 
   const sizeCls =
-    size === 'sm' ? 'w-9 h-9' : size === 'lg' ? 'w-14 h-14' : 'w-11 h-11';
+    size === 'sm' ? 'w-7 h-7' : size === 'lg' ? 'w-14 h-14' : 'w-10 h-10';
 
-  if (user.avatarUrl && !imgErr) {
+  if (avatarUrl && !imgErr) {
     return (
       <div
-        className={`${sizeCls} rounded-full overflow-hidden shrink-0 border border-white/10 bg-[#2A2D34]`}
+        className={`${sizeCls} rounded-full overflow-hidden shrink-0 border border-white/12 bg-[#23262F]`}
       >
         <img
-          src={user.avatarUrl}
-          alt={user.username}
+          src={avatarUrl}
+          alt={name}
           onError={() => setImgErr(true)}
           className="w-full h-full object-cover"
         />
@@ -344,40 +340,15 @@ function UserAvatar({ user, size = 'md' }) {
     );
   }
 
-  const themes = {
-    dark: { bg: '#2A2D34', head: '#E5E7EB', hat: '#18181B', shirt: '#111827' },
-    red: { bg: '#2E2326', head: '#F3F4F6', hat: '#DC2626', shirt: '#991B1B' },
-    blue: { bg: '#262C36', head: '#E2E8F0', hat: '#2563EB', shirt: '#1D4ED8' },
-    tan: { bg: '#2C2A28', head: '#E8B892', hat: '#1F2937', shirt: '#374151' },
-    purple: { bg: '#2A2535', head: '#F3E8FF', hat: '#7C3AED', shirt: '#5B21B6' },
-    green: { bg: '#222F29', head: '#ECFDF5', hat: '#059669', shirt: '#047857' },
-    orange: { bg: '#302721', head: '#FFEDD5', hat: '#EA580C', shirt: '#C2410C' },
-  };
-  const t = themes[user.avatarStyle] || themes.dark;
-
+  const initial = (name || '?').slice(0, 1).toUpperCase();
   return (
     <div
-      className={`${sizeCls} rounded-full overflow-hidden shrink-0 border border-white/10`}
-      style={{ backgroundColor: t.bg }}
+      className={`${sizeCls} rounded-full overflow-hidden shrink-0 border border-white/12 bg-[#2A2D36] flex items-center justify-center text-[13px] font-bold text-[#D5D7DD]`}
     >
-      <svg viewBox="0 0 48 48" className="w-full h-full" aria-hidden="true">
-        <rect width="48" height="48" fill={t.bg} />
-        <rect x="15" y="13" width="18" height="19" rx="6" fill={t.head} />
-        <path d="M13 18 C13 9, 35 9, 35 18 Z" fill={t.hat} />
-        <circle cx="20.5" cy="22.5" r="1.3" fill="#18181B" />
-        <circle cx="27.5" cy="22.5" r="1.3" fill="#18181B" />
-        <path
-          d="M21 26.5 Q24 29 27 26.5"
-          stroke="#18181B"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          fill="none"
-        />
-        <path d="M10 48 C11 36, 37 36, 38 48 Z" fill={t.shirt} />
-      </svg>
+      {initial}
     </div>
   );
-}
+};
 
 // ============================================================================
 // 4. MAIN APPLICATION
@@ -387,19 +358,24 @@ export default function App() {
   const [profile, setProfile] = useState(() =>
     loadLS(STORAGE_KEYS.PROFILE, DEFAULT_PROFILE)
   );
+  const [assets, setAssets] = useState(() =>
+    loadLS(STORAGE_KEYS.ASSETS, DEFAULT_ASSETS)
+  );
   const [balance, setBalance] = useState(() =>
     loadLS(STORAGE_KEYS.BALANCE, 9)
   );
   const [friends, setFriends] = useState(() =>
-    loadLS(STORAGE_KEYS.FRIENDS, DEFAULT_FRIENDS)
+    loadLS(STORAGE_KEYS.FRIENDS, [])
   );
+  const [totalFriendsCount, setTotalFriendsCount] = useState(41);
+  const [isLoadingFriends, setIsLoadingFriends] = useState(false);
   const [history, setHistory] = useState(() =>
     loadLS(STORAGE_KEYS.HISTORY, [])
   );
 
   // Modals & UI states
   const [sendModalOpen, setSendModalOpen] = useState(false);
-  const [balanceModalOpen, setBalanceModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
@@ -415,12 +391,13 @@ export default function App() {
   const [isSending, setIsSending] = useState(false);
   const [lastSentBanner, setLastSentBanner] = useState(null);
 
-  // Settings modal inputs
+  // Settings form states
   const [balanceInput, setBalanceInput] = useState(String(balance));
   const [profileUsernameInput, setProfileUsernameInput] = useState(profile.username);
-  const [customAvatarUrlInput, setCustomAvatarUrlInput] = useState(profile.avatarUrl || '');
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [quickAddUsername, setQuickAddUsername] = useState('');
+  const [gamePassInput, setGamePassInput] = useState(assets.entrenchedGamePassId || '');
+  const [isLoadingGamePass, setIsLoadingGamePass] = useState(false);
 
   const searchInputRef = useRef(null);
 
@@ -429,10 +406,11 @@ export default function App() {
   useEffect(() => saveLS(STORAGE_KEYS.FRIENDS, friends), [friends]);
   useEffect(() => saveLS(STORAGE_KEYS.HISTORY, history), [history]);
   useEffect(() => saveLS(STORAGE_KEYS.PROFILE, profile), [profile]);
+  useEffect(() => saveLS(STORAGE_KEYS.ASSETS, assets), [assets]);
 
-  // Load Plus Jakarta Sans from Google Fonts
+  // Load Plus Jakarta Sans font
   useEffect(() => {
-    const id = 'rblx-plus-jakarta-font';
+    const id = 'rblx-builder-font';
     if (!document.getElementById(id)) {
       const link = document.createElement('link');
       link.id = id;
@@ -443,51 +421,55 @@ export default function App() {
     }
   }, []);
 
-  // Auto-fetch real Roblox avatar for @danielparent004 (Goata) on mount
+  // Auto-load REAL Roblox profile + REAL Roblox friends list for danielparent004
   useEffect(() => {
-    if (profile.avatarUrl) return;
     const controller = new AbortController();
-    lookupExactRobloxUsers([profile.username], controller.signal).then((fetched) => {
-      if (fetched[0]?.avatarUrl) {
+    setIsLoadingFriends(true);
+
+    (async () => {
+      const data = await fetchProfileAndFriends(profile.username, controller.signal);
+      if (controller.signal.aborted) return;
+
+      if (data?.profile) {
         setProfile((prev) => ({
           ...prev,
-          avatarUrl: fetched[0].avatarUrl,
+          displayName: data.profile.displayName || prev.displayName,
+          username: data.profile.username || prev.username,
+          avatarUrl: data.profile.avatarUrl || prev.avatarUrl,
         }));
       }
-    });
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
-  // Hydrate default friends' real Roblox headshots on mount
-  useEffect(() => {
-    const missing = friends.filter((f) => !f.avatarUrl).map((f) => f.username);
-    if (missing.length === 0) return;
-
-    const controller = new AbortController();
-    lookupExactRobloxUsers(missing, controller.signal).then((fetched) => {
-      if (fetched.length === 0) return;
-      const byLower = new Map(fetched.map((u) => [u.username.toLowerCase(), u]));
-      setFriends((prev) =>
-        prev.map((f) => {
-          const match = byLower.get(f.username.toLowerCase());
-          if (!match) return f;
-          return {
-            ...f,
-            robloxId: match.robloxId,
-            displayName: match.displayName,
-            avatarUrl: match.avatarUrl,
-            hasVerifiedBadge: match.hasVerifiedBadge,
-          };
-        })
-      );
-    });
+      if (data?.friends && data.friends.length > 0) {
+        setTotalFriendsCount(data.totalFriends || data.friends.length);
+        setFriends((prev) => {
+          const existingMap = new Map(
+            data.friends.map((f) => [f.username.toLowerCase(), f])
+          );
+          // Keep any manually added real users at top if not in friends list
+          const extras = prev.filter(
+            (p) => p.avatarUrl && !existingMap.has(p.username.toLowerCase())
+          );
+          return [...extras, ...data.friends];
+        });
+      } else {
+        // Fallback to guaranteed real Roblox users with real avatars
+        const fallbackUsers = await lookupExactRobloxUsers(
+          REAL_FALLBACK_USERNAMES,
+          controller.signal
+        );
+        if (!controller.signal.aborted && fallbackUsers.length > 0) {
+          setFriends(fallbackUsers);
+          setTotalFriendsCount(Math.max(41, fallbackUsers.length));
+        }
+      }
+      setIsLoadingFriends(false);
+    })();
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced (300ms) live Roblox username search in Send Robux modal
+  // Live debounced Roblox username search inside the Send modal
   useEffect(() => {
     const q = friendSearch.trim().replace(/^@/, '');
     if (!sendModalOpen || selectedFriend || q.length < 2) {
@@ -505,7 +487,7 @@ export default function App() {
         setLiveResults(results);
         setIsSearchingRoblox(false);
       }
-    }, 300);
+    }, 280);
 
     return () => {
       window.clearTimeout(timer);
@@ -520,7 +502,6 @@ export default function App() {
     }, 3200);
   };
 
-  // Filtered local friends
   const filteredFriends = useMemo(() => {
     const q = friendSearch.trim().replace(/^@/, '').toLowerCase();
     if (!q) return friends;
@@ -531,20 +512,10 @@ export default function App() {
     );
   }, [friends, friendSearch]);
 
-  // Deduplicate live Roblox results against local friends
   const uniqueLiveResults = useMemo(() => {
     const friendSet = new Set(friends.map((f) => f.username.toLowerCase()));
     return liveResults.filter((u) => !friendSet.has(u.username.toLowerCase()));
   }, [liveResults, friends]);
-
-  const exactMatchExists = useMemo(() => {
-    const q = friendSearch.trim().replace(/^@/, '').toLowerCase();
-    if (!q) return true;
-    return (
-      friends.some((f) => f.username.toLowerCase() === q) ||
-      liveResults.some((u) => u.username.toLowerCase() === q)
-    );
-  }, [friends, liveResults, friendSearch]);
 
   const selectUserForSend = (user) => {
     setFriends((prev) => {
@@ -562,33 +533,27 @@ export default function App() {
     setSendError(null);
   };
 
-  const handleAddManualFriend = async (rawName, autoSelect = true) => {
-    const clean = rawName.trim().replace(/^@/, '');
+  const handleAddFriendToList = (user, e) => {
+    if (e) e.stopPropagation();
+    setFriends((prev) => {
+      if (prev.some((f) => f.username.toLowerCase() === user.username.toLowerCase())) {
+        return prev;
+      }
+      return [user, ...prev];
+    });
+    setTotalFriendsCount((c) => c + 1);
+    showToast(`Added ${user.username} to My friends`);
+  };
+
+  const handleQuickAddByUsername = async () => {
+    const clean = quickAddUsername.trim().replace(/^@/, '');
     if (clean.length < 2) return;
-
-    const existing = friends.find(
-      (f) => f.username.toLowerCase() === clean.toLowerCase()
-    );
-    if (existing) {
-      if (autoSelect) setSelectedFriend(existing);
-      return;
-    }
-
     const fetched = await lookupExactRobloxUsers([clean]);
-    const created = fetched[0] ?? {
-      id: `f_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-      username: clean,
-      displayName: clean,
-      hasPlus: clean.length % 2 === 0,
-      avatarStyle: pickStyle(clean),
-    };
-
-    setFriends((prev) => [created, ...prev]);
-    setFriendSearch('');
-    if (autoSelect) {
-      setSelectedFriend(created);
+    if (fetched[0]) {
+      handleAddFriendToList(fetched[0]);
+      setQuickAddUsername('');
     } else {
-      showToast(`Added ${created.username} to My friends`);
+      showToast(`Roblox user "${clean}" not found`);
     }
   };
 
@@ -602,11 +567,11 @@ export default function App() {
     setSendModalOpen(true);
   };
 
-  const openBalanceModal = () => {
+  const openSettingsModal = () => {
     setBalanceInput(String(balance));
     setProfileUsernameInput(profile.username);
-    setCustomAvatarUrlInput(profile.avatarUrl || '');
-    setBalanceModalOpen(true);
+    setGamePassInput(assets.entrenchedGamePassId || '');
+    setSettingsModalOpen(true);
   };
 
   const handleSaveBalance = (e) => {
@@ -616,7 +581,6 @@ export default function App() {
       setBalance(cleaned);
       showToast(`Robux balance updated to ${formatNum(cleaned)}`);
     }
-    setBalanceModalOpen(false);
   };
 
   const handleSyncProfile = async (e) => {
@@ -624,48 +588,55 @@ export default function App() {
     const clean = profileUsernameInput.trim().replace(/^@/, '');
     if (clean.length < 2) return;
     setIsLoadingProfile(true);
-    const fetched = await lookupExactRobloxUsers([clean]);
+    const data = await fetchProfileAndFriends(clean);
     setIsLoadingProfile(false);
-    if (fetched[0]) {
+    if (data?.profile) {
       setProfile({
-        displayName:
-          clean.toLowerCase() === 'danielparent004'
-            ? 'Goata'
-            : fetched[0].displayName || fetched[0].username,
-        username: fetched[0].username,
-        avatarUrl: fetched[0].avatarUrl,
+        displayName: data.profile.displayName || data.profile.username,
+        username: data.profile.username,
+        avatarUrl: data.profile.avatarUrl || '',
       });
-      setCustomAvatarUrlInput(fetched[0].avatarUrl || '');
-      showToast(`Synced Roblox avatar for @${fetched[0].username}`);
+      if (data.friends && data.friends.length > 0) {
+        setFriends(data.friends);
+        setTotalFriendsCount(data.totalFriends || data.friends.length);
+      }
+      showToast(`Synced ${data.profile.displayName} & real friends!`);
     } else {
-      setProfile({
-        displayName: clean,
-        username: clean,
-        avatarUrl: undefined,
-      });
-      showToast(`Updated account name to ${clean}`);
+      showToast(`Could not find Roblox user "${clean}"`);
     }
   };
 
-  const handleSaveCustomAvatarUrl = (e) => {
-    e.preventDefault();
-    const trimmed = customAvatarUrlInput.trim();
-    setProfile((prev) => ({
-      ...prev,
-      avatarUrl: trimmed || undefined,
-    }));
-    showToast(trimmed ? 'Custom avatar URL applied!' : 'Avatar reset to default');
+  const handleFetchGamePass = async () => {
+    if (!gamePassInput.trim()) return;
+    setIsLoadingGamePass(true);
+    const url = await fetchGamePassIcon(gamePassInput);
+    setIsLoadingGamePass(false);
+    if (url) {
+      setAssets((prev) => ({
+        ...prev,
+        entrenchedIconUrl: url,
+        entrenchedGamePassId: gamePassInput.trim(),
+      }));
+      showToast('Entrenched Game Pass icon updated!');
+    } else {
+      showToast('Could not find Game Pass icon for that ID');
+    }
   };
 
-  const handleAddFriendOnly = (user) => {
-    setFriends((prev) => {
-      const exists = prev.some(
-        (f) => f.username.toLowerCase() === user.username.toLowerCase()
-      );
-      if (exists) return prev;
-      return [user, ...prev];
-    });
-    showToast(`Added ${user.username} to My friends`);
+  const handleAssetFileUpload = (field) => (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      setAssets((prev) => ({
+        ...prev,
+        [field]: dataUrl,
+        ...(field === 'logoUrl' ? { logoInvert: false } : {}),
+      }));
+      showToast('Icon updated!');
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleBuyPackage = (robux) => {
@@ -691,16 +662,12 @@ export default function App() {
     }
 
     const recipientName = selectedFriend.username;
-    const recipientDisplay = selectedFriend.displayName || selectedFriend.username;
-    const recipientAvatar = selectedFriend.avatarUrl;
-
     setIsSending(true);
+
     window.setTimeout(() => {
       const tx = {
         id: `RBLX-${Math.floor(1000000 + Math.random() * 9000000)}`,
         recipient: recipientName,
-        recipientDisplayName: recipientDisplay,
-        recipientAvatarUrl: recipientAvatar,
         amount: amt,
         note: sendNote.trim(),
         timestamp: new Date().toLocaleTimeString([], {
@@ -713,7 +680,7 @@ export default function App() {
       setHistory((prev) => [tx, ...prev]);
       setIsSending(false);
 
-      // Immediately return to Step 1 (search screen) with confirmation banner under search box
+      // Return straight to Send search screen with confirmation under search box
       setSelectedFriend(null);
       setFriendSearch('');
       setSendAmount('');
@@ -726,13 +693,13 @@ export default function App() {
     }, 600);
   };
 
-  // Displayed friend count starts at 41 with the 6 default friends
-  const displayedFriendCount = 35 + friends.length;
-
   const sidebarItems = [
     { label: 'Home', icon: Home },
     { label: 'Profile', icon: User },
-    { label: 'Roblox Plus', icon: PlusHexIcon },
+    {
+      label: 'Roblox Plus',
+      icon: (props) => <PlusBadgeIcon {...props} customUrl={assets.plusIconUrl} />,
+    },
     { label: 'Messages', icon: MessageSquare, badge: '2' },
     { label: 'Friends', icon: Users, onClick: openSendModal },
     { label: 'Avatar', icon: Shirt },
@@ -746,15 +713,15 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen bg-[#121215] text-[#F7F7F8] flex flex-col selection:bg-[#335FFF] selection:text-white"
+      className="min-h-screen bg-[#121215] text-white flex flex-col selection:bg-[#335FFF] selection:text-white"
       style={{
         fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
       }}
     >
       {/* ====================================================================
-          TOP NAVIGATION BAR (44px, #191A1E, border-b #272930)
+          TOP NAVIGATION BAR
          ==================================================================== */}
-      <header className="sticky top-0 z-40 h-[44px] bg-[#191A1E] border-b border-[#272930] px-3 sm:px-4 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 h-11 bg-[#191B1F] border-b border-[#272A32] px-3 sm:px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-4 lg:gap-6 min-w-0">
           <button
             type="button"
@@ -768,9 +735,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="cursor-pointer shrink-0"
+            className="cursor-pointer shrink-0 flex items-center"
           >
-            <RobloxWordmark />
+            <RobloxWordmark assets={assets} />
           </button>
 
           <nav className="hidden md:flex items-center gap-5 text-[14px] font-semibold text-[#D5D7DD]">
@@ -791,39 +758,44 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Search Bar */}
           <div className="hidden sm:flex items-center relative w-52 md:w-64 lg:w-[270px]">
-            <Search className="w-4 h-4 text-[#9A9EA9] absolute left-3 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#8E929E] absolute left-3 pointer-events-none" />
             <input
               type="text"
               placeholder="Search"
               onClick={openSendModal}
               readOnly
-              className="w-full h-[30px] pl-9 pr-3 rounded-[8px] bg-[#121215] border border-[#272930] text-[13px] text-white placeholder:text-[#9A9EA9] focus:outline-none focus:border-[#5C6170] cursor-pointer"
+              className="w-full h-[30px] pl-9 pr-3 rounded-[8px] bg-[#111216] border border-[#323540] text-[13px] text-white placeholder:text-[#8E929E] focus:outline-none focus:border-[#5C6170] cursor-pointer"
             />
           </div>
         </div>
 
-        {/* Right: User | Bell | Robux Balance | Settings */}
         <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
           <button
             type="button"
-            onClick={openBalanceModal}
+            onClick={openSettingsModal}
             className="hidden sm:flex items-center gap-2 hover:bg-white/5 px-2 py-1 rounded-lg transition-colors cursor-pointer"
             title={`Account: ${profile.displayName} (@${profile.username})`}
           >
-            <ProfileAvatar profile={profile} size="sm" />
+            <AvatarCircle
+              avatarUrl={profile.avatarUrl}
+              name={profile.displayName}
+              size="sm"
+            />
             <span className="text-[13px] font-semibold text-white max-w-[110px] truncate">
               {profile.displayName}
             </span>
-            <PlusHexIcon className="w-3.5 h-3.5 text-[#9A9EA9]" />
+            <PlusBadgeIcon
+              className="w-3.5 h-3.5 text-[#A5A9B5]"
+              customUrl={assets.plusIconUrl}
+            />
           </button>
 
           <button
             type="button"
             onClick={() => setHistoryModalOpen(true)}
             className="relative p-1.5 rounded-lg text-[#D5D7DD] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            title="Sent Robux History"
+            title="Notifications"
           >
             <Bell className="w-[18px] h-[18px]" />
             {history.length > 0 && (
@@ -833,11 +805,14 @@ export default function App() {
 
           <button
             type="button"
-            onClick={openBalanceModal}
+            onClick={openSettingsModal}
             className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-            title="Customize Robux Balance"
+            title="Robux Balance"
           >
-            <RobuxIcon className="w-[19px] h-[20px] text-white" />
+            <RobuxIcon
+              className="w-[19px] h-[19px] text-white"
+              customUrl={assets.robuxIconUrl}
+            />
             <span className="text-[14px] font-bold text-white tabular-nums">
               {formatNum(balance)}
             </span>
@@ -845,9 +820,9 @@ export default function App() {
 
           <button
             type="button"
-            onClick={openBalanceModal}
+            onClick={openSettingsModal}
             className="p-1.5 rounded-lg text-[#D5D7DD] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            title="Account & Robux Settings"
+            title="Settings & Custom Icons"
           >
             <Settings className="w-[18px] h-[18px]" />
           </button>
@@ -865,27 +840,32 @@ export default function App() {
           />
         )}
 
-        {/* LEFT SIDEBAR (205px, #121215, border-r #23252C) */}
         <aside
-          className={`fixed lg:sticky top-[44px] left-0 z-30 h-[calc(100vh-44px)] w-[205px] shrink-0 bg-[#121215] border-r border-[#23252C] flex flex-col justify-between overflow-y-auto transition-transform duration-200 ${
+          className={`fixed lg:sticky top-11 left-0 z-30 h-[calc(100vh-2.75rem)] w-[205px] shrink-0 bg-[#121215] border-r border-[#23252C] flex flex-col justify-between overflow-y-auto transition-transform duration-200 ${
             mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           }`}
         >
           <div className="p-2.5 space-y-1">
-            {/* Account Header */}
             <button
               type="button"
-              onClick={openBalanceModal}
+              onClick={openSettingsModal}
               className="w-full flex items-center justify-between gap-2 px-1.5 py-2 mb-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer text-left"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <ProfileAvatar profile={profile} size="md" />
+                <AvatarCircle
+                  avatarUrl={profile.avatarUrl}
+                  name={profile.displayName}
+                  size="md"
+                />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1">
                     <span className="text-[14px] font-bold text-white truncate">
                       {profile.displayName}
                     </span>
-                    <PlusHexIcon className="w-3.5 h-3.5 text-[#9A9EA9] shrink-0" />
+                    <PlusBadgeIcon
+                      className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
+                      customUrl={assets.plusIconUrl}
+                    />
                   </div>
                   <p className="text-[12px] text-[#9A9EA9] truncate">
                     @{profile.username}
@@ -895,7 +875,6 @@ export default function App() {
               <ChevronDown className="w-4 h-4 text-[#9A9EA9] shrink-0" />
             </button>
 
-            {/* Sidebar Nav */}
             <nav className="space-y-0.5">
               {sidebarItems.map((item) => {
                 const IconComp = item.icon;
@@ -924,11 +903,10 @@ export default function App() {
             </nav>
           </div>
 
-          {/* Bottom CHECK OUT Promo Card */}
           <div className="p-2.5 pt-1">
             <div
-              onClick={openBalanceModal}
-              className="rounded-xl overflow-hidden border border-[#272930] bg-gradient-to-b from-[#1B1D24] via-[#14151A] to-white cursor-pointer"
+              onClick={openSettingsModal}
+              className="rounded-xl overflow-hidden border border-[#2A2D36] bg-gradient-to-b from-[#1B1D24] via-[#14151A] to-white cursor-pointer"
             >
               <div className="h-20 relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#0B0C10] via-[#1C222B] to-[#0E1814]">
                 <div className="w-16 h-16 rounded-full bg-emerald-500/20 blur-xl absolute -left-2 top-2" />
@@ -944,11 +922,8 @@ export default function App() {
           </div>
         </aside>
 
-        {/* ==================================================================
-            MAIN CONTENT AREA
-           ================================================================== */}
+        {/* MAIN CONTENT AREA */}
         <main className="flex-1 min-w-0 relative overflow-x-hidden pb-20">
-          {/* Subtle Wireframe Grid Mesh behind Hero */}
           <div
             className="absolute inset-x-0 top-0 h-[340px] pointer-events-none opacity-25"
             style={{
@@ -960,14 +935,16 @@ export default function App() {
 
           {/* Top-Right Floating Robux + Send Pill */}
           <div className="relative z-10 flex justify-end px-4 sm:px-7 pt-4">
-            <div className="inline-flex items-center gap-3.5 pl-4 pr-2 py-1.5 rounded-full bg-[#191A1E] border border-[#272930] shadow-lg">
+            <div className="inline-flex items-center gap-3.5 pl-4 pr-2 py-1.5 rounded-full bg-[#191B20] border border-[#2A2D35] shadow-lg">
               <button
                 type="button"
-                onClick={openBalanceModal}
+                onClick={openSettingsModal}
                 className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
-                title="Click to customize Robux balance"
               >
-                <RobuxIcon className="w-5 h-[22px] text-white" />
+                <RobuxIcon
+                  className="w-5 h-5 text-white"
+                  customUrl={assets.robuxIconUrl}
+                />
                 <span className="text-[17px] font-extrabold text-white tabular-nums leading-none">
                   {formatNum(balance)}
                 </span>
@@ -976,7 +953,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={openSendModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-[#2B2E36] hover:bg-[#363A44] active:bg-[#404552] text-white text-[13px] font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-[#2D303A] hover:bg-[#3A3E4B] active:bg-[#434856] text-white text-[13px] font-bold transition-colors cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5 stroke-[2.4]" />
                 Send
@@ -985,7 +962,6 @@ export default function App() {
           </div>
 
           <div className="relative z-10 max-w-[780px] mx-auto px-4 sm:px-6">
-            {/* Hero */}
             <div className="text-center pt-5 pb-10 sm:pt-7 sm:pb-12">
               <h1 className="text-[32px] sm:text-[42px] font-extrabold tracking-tight text-white leading-[1.12]">
                 Enjoy up to 25%
@@ -998,14 +974,17 @@ export default function App() {
             <section className="mb-10">
               <div className="flex items-center justify-between mb-3.5">
                 <div className="flex items-center gap-2">
-                  <PlusHexIcon className="w-5 h-5 text-[#D5D7DD]" />
+                  <PlusBadgeIcon
+                    className="w-5 h-5 text-[#D5D7DD]"
+                    customUrl={assets.plusIconUrl}
+                  />
                   <h2 className="text-[19px] font-bold text-white tracking-tight">
                     New on Roblox
                   </h2>
                 </div>
                 <button
                   type="button"
-                  onClick={openBalanceModal}
+                  onClick={openSettingsModal}
                   className="text-[13px] font-semibold text-[#D5D7DD] underline underline-offset-4 hover:text-white cursor-pointer"
                 >
                   Learn more
@@ -1014,8 +993,7 @@ export default function App() {
 
               <div className="relative">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {/* Card 1: Roblox Plus */}
-                  <div className="bg-[#181A1F] border border-[#272930] rounded-2xl p-4 flex flex-col justify-between">
+                  <div className="bg-[#181A1F] border border-[#282B33] rounded-2xl p-4 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-4">
                         <span className="text-[14px] font-bold text-white">
@@ -1034,7 +1012,10 @@ export default function App() {
                           <span>Free private servers</span>
                         </li>
                         <li className="flex items-start gap-2.5">
-                          <RobuxIcon className="w-4 h-[18px] text-[#9A9EA9] shrink-0 mt-0.5" />
+                          <RobuxIcon
+                            className="w-4 h-4 text-[#9A9EA9] shrink-0 mt-0.5"
+                            customUrl={assets.robuxIconUrl}
+                          />
                           <span>Send Robux for free</span>
                         </li>
                         <li className="flex items-start gap-2.5">
@@ -1053,24 +1034,29 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Card 2: Plus 500 */}
-                  <div className="bg-[#181A1F] border border-[#272930] rounded-2xl p-4 flex flex-col justify-between">
+                  <div className="bg-[#181A1F] border border-[#282B33] rounded-2xl p-4 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-4">
                         <span className="text-[14px] font-bold text-white">Plus 500</span>
                         <div className="flex items-center gap-1.5 text-[13px]">
-                          <span className="text-[#9A9EA9] line-through">$9.98</span>
+                          <span className="text-[#8E929E] line-through">$9.98</span>
                           <span className="font-bold text-white">$8.99</span>
                         </div>
                       </div>
 
                       <ul className="space-y-3 text-[12px] text-[#C5C8D1] mb-5">
                         <li className="flex items-center gap-2.5">
-                          <PlusHexIcon className="w-4 h-4 text-[#9A9EA9] shrink-0" />
+                          <PlusBadgeIcon
+                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                            customUrl={assets.plusIconUrl}
+                          />
                           <span>Everything in Plus</span>
                         </li>
                         <li className="flex items-center gap-2.5">
-                          <RobuxIcon className="w-4 h-[18px] text-[#9A9EA9] shrink-0" />
+                          <RobuxIcon
+                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                            customUrl={assets.robuxIconUrl}
+                          />
                           <span>+500 Robux every month</span>
                         </li>
                         <li className="flex items-center gap-2.5">
@@ -1089,24 +1075,29 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Card 3: Plus 1000 */}
-                  <div className="bg-[#181A1F] border border-[#272930] rounded-2xl p-4 flex flex-col justify-between">
+                  <div className="bg-[#181A1F] border border-[#282B33] rounded-2xl p-4 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-4">
                         <span className="text-[14px] font-bold text-white">Plus 1000</span>
                         <div className="flex items-center gap-1.5 text-[13px]">
-                          <span className="text-[#9A9EA9] line-through">$14.98</span>
+                          <span className="text-[#8E929E] line-through">$14.98</span>
                           <span className="font-bold text-white">$12.99</span>
                         </div>
                       </div>
 
                       <ul className="space-y-3 text-[12px] text-[#C5C8D1] mb-5">
                         <li className="flex items-center gap-2.5">
-                          <PlusHexIcon className="w-4 h-4 text-[#9A9EA9] shrink-0" />
+                          <PlusBadgeIcon
+                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                            customUrl={assets.plusIconUrl}
+                          />
                           <span>Everything in Plus</span>
                         </li>
                         <li className="flex items-center gap-2.5">
-                          <RobuxIcon className="w-4 h-[18px] text-[#9A9EA9] shrink-0" />
+                          <RobuxIcon
+                            className="w-4 h-4 text-[#9A9EA9] shrink-0"
+                            customUrl={assets.robuxIconUrl}
+                          />
                           <span>+1,000 Robux every month</span>
                         </li>
                         <li className="flex items-center gap-2.5">
@@ -1126,7 +1117,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* White Circular Carousel Arrow */}
                 <button
                   type="button"
                   aria-label="Next"
@@ -1137,76 +1127,52 @@ export default function App() {
               </div>
             </section>
 
-            {/* SECTION 2: BONUS ITEM WE PICKED FOR YOU */}
+            {/* SECTION 2: BONUS ITEM (ENTRENCHED) */}
             <section className="mb-9">
               <h2 className="text-[19px] font-bold text-white tracking-tight mb-3.5">
                 Bonus item we picked for you
               </h2>
 
-              <div className="bg-[#16181D] border border-[#272930] rounded-2xl overflow-hidden">
-                {/* Atmospheric WW1 Entrenched Decoy Head Promotional Banner */}
-                <div className="relative px-5 py-4 border-b border-[#272930] bg-gradient-to-r from-[#1A1A1E] via-[#23221C] to-[#1A1C16] flex items-center gap-4 overflow-hidden">
-                  {/* Atmospheric WW1 Trench Horizon & Warm Glow SVG */}
-                  <svg
-                    viewBox="0 0 600 120"
-                    preserveAspectRatio="none"
-                    className="absolute inset-0 w-full h-full pointer-events-none opacity-65"
-                    aria-hidden="true"
+              <div className="bg-[#16181D] border border-[#262932] rounded-2xl overflow-hidden">
+                <div className="relative px-5 py-4 border-b border-[#252831] bg-gradient-to-r from-[#1D1B22] via-[#26211F] to-[#232018] flex items-center gap-4 overflow-hidden">
+                  <div className="hidden sm:block absolute right-14 -top-4 w-36 h-28 bg-[#4A3B2C]/35 rotate-12 rounded-lg border border-white/5 pointer-events-none" />
+                  <div className="hidden sm:block absolute right-36 top-2 w-24 h-24 bg-[#2F4531]/35 -rotate-6 rounded-lg border border-white/5 pointer-events-none" />
+
+                  <button
+                    type="button"
+                    onClick={openSettingsModal}
+                    title="Click to customize Entrenched Game Pass icon"
+                    className="w-16 h-16 rounded-full border-2 border-[#7C2D36] bg-[#221824] flex items-center justify-center shrink-0 relative z-10 shadow-md overflow-hidden cursor-pointer"
                   >
-                    <defs>
-                      <radialGradient id="trenchGlow" cx="72%" cy="35%" r="55%">
-                        <stop offset="0%" stopColor="#A67C52" stopOpacity="0.28" />
-                        <stop offset="55%" stopColor="#4A3D2C" stopOpacity="0.12" />
-                        <stop offset="100%" stopColor="#121316" stopOpacity="0" />
-                      </radialGradient>
-                    </defs>
-                    <rect width="600" height="120" fill="url(#trenchGlow)" />
-                    {/* Distant battlefield ridges & barbed wire posts */}
-                    <path
-                      d="M0 95 L90 82 L160 88 L260 72 L350 84 L460 66 L540 76 L600 68 L600 120 L0 120 Z"
-                      fill="#141612"
-                      fillOpacity="0.7"
-                    />
-                    <path
-                      d="M0 108 L120 98 L240 104 L380 92 L500 100 L600 90 L600 120 L0 120 Z"
-                      fill="#0E100E"
-                      fillOpacity="0.85"
-                    />
-                  </svg>
-
-                  {/* Stylized Dark 3D Geometric Props on Right */}
-                  <div className="hidden sm:block absolute right-10 -top-3 w-32 h-24 bg-[#3D3529]/35 rotate-12 rounded-lg border border-white/10 shadow-xl pointer-events-none" />
-                  <div className="hidden sm:block absolute right-32 top-4 w-20 h-20 bg-[#273628]/40 -rotate-6 rounded-lg border border-white/10 shadow-lg pointer-events-none" />
-
-                  {/* Detailed Circular "Decoy Head" Item Thumbnail */}
-                  <div className="w-[66px] h-[66px] rounded-full border-2 border-[#8C3B3B] bg-gradient-to-b from-[#2A2024] to-[#161318] flex items-center justify-center shrink-0 relative z-10 shadow-[0_0_18px_rgba(166,82,66,0.32)] overflow-hidden">
-                    <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-                      <defs>
-                        <radialGradient id="decoyBg" cx="50%" cy="40%" r="60%">
-                          <stop offset="0%" stopColor="#4A3434" />
-                          <stop offset="100%" stopColor="#171419" />
-                        </radialGradient>
-                      </defs>
-                      <rect width="64" height="64" fill="url(#decoyBg)" />
-                      {/* Wooden mounting stick */}
-                      <rect x="29.5" y="40" width="5" height="24" rx="1.5" fill="#6B4C35" />
-                      <rect x="30.5" y="40" width="1.5" height="24" fill="#8A6548" opacity="0.6" />
-                      {/* Roblox blocky head */}
-                      <rect x="21" y="21" width="22" height="21" rx="4.5" fill="#E3C7A8" stroke="#241D1A" strokeWidth="1.2" />
-                      {/* Painted decoy face */}
-                      <circle cx="27.5" cy="30.5" r="1.5" fill="#1E1B18" />
-                      <circle cx="36.5" cy="30.5" r="1.5" fill="#1E1B18" />
-                      <path d="M28 35.5 Q32 38 36 35.5" stroke="#1E1B18" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-                      {/* WW1 Military Brodie Helmet */}
-                      <path d="M13 24 C14 14, 50 14, 51 24 Z" fill="#465242" stroke="#1E241C" strokeWidth="1.3" />
-                      <ellipse cx="32" cy="24" rx="20" ry="3.5" fill="#556350" stroke="#1E241C" strokeWidth="1.2" />
-                      <path d="M22 18 Q32 14.5 42 18" stroke="#75856F" strokeWidth="1.2" fill="none" opacity="0.7" />
-                    </svg>
-                  </div>
+                    {assets.entrenchedIconUrl ? (
+                      <img
+                        src={assets.entrenchedIconUrl}
+                        alt="Decoy Head"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
+                        <rect width="64" height="64" fill="#221922" />
+                        <rect x="29" y="38" width="6" height="26" fill="#784E32" />
+                        <rect x="21" y="23" width="22" height="19" rx="5" fill="#E6C9A8" />
+                        <path d="M12 25 C14 14, 50 14, 52 25 Z" fill="#465242" />
+                        <ellipse cx="32" cy="25" rx="22" ry="3.5" fill="#384234" />
+                        <circle cx="27" cy="31" r="1.8" fill="#18181B" />
+                        <circle cx="37" cy="31" r="1.8" fill="#18181B" />
+                        <path
+                          d="M27 36 Q32 39 37 36"
+                          stroke="#18181B"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          fill="none"
+                        />
+                      </svg>
+                    )}
+                  </button>
 
                   <div className="relative z-10">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[15.5px] font-extrabold text-white tracking-[0.04em]">
+                      <span className="text-[15px] font-extrabold text-white tracking-wide">
                         ENTRENCHED
                       </span>
                       <span className="text-xs" aria-hidden="true">
@@ -1214,13 +1180,10 @@ export default function App() {
                       </span>
                       <Info className="w-3.5 h-3.5 text-[#9A9EA9]" />
                     </div>
-                    <p className="text-[13px] text-[#D0D3DC] font-medium mt-0.5">
-                      Decoy Head
-                    </p>
+                    <p className="text-[13px] text-[#C5C8D1] mt-0.5">Decoy Head</p>
                   </div>
                 </div>
 
-                {/* 5 Bonus Tiers */}
                 <div className="px-5 py-3 divide-y divide-white/[0.04]">
                   {BONUS_PACKAGES.map((pkg) => (
                     <div
@@ -1228,15 +1191,21 @@ export default function App() {
                       className="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 flex-wrap">
-                        <div className="flex items-center gap-2 min-w-[115px]">
-                          <RobuxIcon className="w-5 h-[22px] text-white shrink-0" />
+                        <div className="flex items-center gap-2 min-w-[110px]">
+                          <RobuxIcon
+                            className="w-5 h-5 text-white shrink-0"
+                            customUrl={assets.robuxIconUrl}
+                          />
                           <span className="text-[20px] font-extrabold text-white tabular-nums">
                             {formatNum(pkg.robux)}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1 text-[#9A9EA9] line-through text-[14px] font-semibold">
-                          <RobuxIcon className="w-3.5 h-4 opacity-70" />
+                        <div className="flex items-center gap-1 text-[#8E929E] line-through text-[14px] font-semibold">
+                          <RobuxIcon
+                            className="w-3.5 h-3.5 opacity-70"
+                            customUrl={assets.robuxIconUrl}
+                          />
                           <span className="tabular-nums">{formatNum(pkg.oldRobux)}</span>
                         </div>
 
@@ -1248,7 +1217,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleBuyPackage(pkg.robux)}
-                        className="w-full sm:w-44 h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#363A44] text-white text-[13px] font-bold transition-colors cursor-pointer shrink-0"
+                        className="w-full sm:w-44 h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#373B46] text-white text-[13px] font-bold transition-colors cursor-pointer shrink-0"
                       >
                         {pkg.price}
                       </button>
@@ -1264,22 +1233,28 @@ export default function App() {
                 Robux packages
               </h2>
 
-              <div className="bg-[#16181D] border border-[#272930] rounded-2xl px-5 py-3 divide-y divide-white/[0.04]">
+              <div className="bg-[#16181D] border border-[#262932] rounded-2xl px-5 py-3 divide-y divide-white/[0.04]">
                 {STANDARD_PACKAGES.map((pkg) => (
                   <div
                     key={pkg.robux}
                     className="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 flex-wrap">
-                      <div className="flex items-center gap-2 min-w-[115px]">
-                        <RobuxIcon className="w-5 h-[22px] text-white shrink-0" />
+                      <div className="flex items-center gap-2 min-w-[110px]">
+                        <RobuxIcon
+                          className="w-5 h-5 text-white shrink-0"
+                          customUrl={assets.robuxIconUrl}
+                        />
                         <span className="text-[20px] font-extrabold text-white tabular-nums">
                           {formatNum(pkg.robux)}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1 text-[#9A9EA9] line-through text-[14px] font-semibold">
-                        <RobuxIcon className="w-3.5 h-4 opacity-70" />
+                      <div className="flex items-center gap-1 text-[#8E929E] line-through text-[14px] font-semibold">
+                        <RobuxIcon
+                          className="w-3.5 h-3.5 opacity-70"
+                          customUrl={assets.robuxIconUrl}
+                        />
                         <span className="tabular-nums">{formatNum(pkg.oldRobux)}</span>
                       </div>
 
@@ -1291,7 +1266,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleBuyPackage(pkg.robux)}
-                      className="w-full sm:w-44 h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#363A44] text-white text-[13px] font-bold transition-colors cursor-pointer shrink-0"
+                      className="w-full sm:w-44 h-10 rounded-[10px] bg-[#2B2E36] hover:bg-[#373B46] text-white text-[13px] font-bold transition-colors cursor-pointer shrink-0"
                     >
                       {pkg.price}
                     </button>
@@ -1307,16 +1282,15 @@ export default function App() {
       <button
         type="button"
         onClick={() => setHistoryModalOpen(true)}
-        className="fixed bottom-0 right-4 z-30 w-60 h-10 px-3.5 rounded-t-xl bg-[#191A1E] border border-b-0 border-[#272930] flex items-center justify-between shadow-2xl hover:bg-[#22252D] transition-colors cursor-pointer"
-        title="View Sent Robux History"
+        className="fixed bottom-0 right-4 z-30 w-60 h-10 px-3.5 rounded-t-xl bg-[#1A1C22] border border-b-0 border-[#2C2F38] flex items-center justify-between shadow-2xl hover:bg-[#22252D] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-2">
           <span className="text-[13px] font-bold text-white">Chat</span>
-          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#2B2E36] text-[#E4E6EB] text-[11px] font-bold flex items-center justify-center">
+          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#2E313B] text-[#E4E6EB] text-[11px] font-bold flex items-center justify-center">
             {Math.max(1, history.length)}
           </span>
         </div>
-        <SquarePen className="w-4 h-4 text-[#9A9EA9]" />
+        <SquarePen className="w-4 h-4 text-[#B8BCC6]" />
       </button>
 
       {/* TOAST NOTIFICATION */}
@@ -1328,7 +1302,7 @@ export default function App() {
       )}
 
       {/* ====================================================================
-          MODAL 1: SEND ROBUX (LIVE ROBLOX SEARCH + RETURN-TO-SEARCH BANNER)
+          MODAL 1: SEND ROBUX
          ==================================================================== */}
       {sendModalOpen && (
         <div
@@ -1338,10 +1312,9 @@ export default function App() {
           onClick={() => !isSending && setSendModalOpen(false)}
         >
           <div
-            className="w-full max-w-[430px] bg-[#181A1F] border border-[#272930] rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-[430px] bg-[#1B1D22] border border-[#2C2F38] rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
             <div className="flex items-center justify-between px-5 pt-4 pb-3">
               <div className="flex items-center gap-2">
                 {selectedFriend && (
@@ -1358,18 +1331,23 @@ export default function App() {
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                 )}
-                <PlusHexIcon className="w-5 h-5 text-white" />
+                <PlusBadgeIcon
+                  className="w-5 h-5 text-white"
+                  customUrl={assets.plusIconUrl}
+                />
                 <h2 className="text-[16px] font-bold text-white">Send Robux</h2>
               </div>
 
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={openBalanceModal}
+                  onClick={openSettingsModal}
                   className="flex items-center gap-1.5 text-[13px] font-bold text-white hover:opacity-80 cursor-pointer"
-                  title="Customize Robux Balance"
                 >
-                  <RobuxIcon className="w-4 h-[18px] text-white" />
+                  <RobuxIcon
+                    className="w-4 h-4 text-white"
+                    customUrl={assets.robuxIconUrl}
+                  />
                   <span className="tabular-nums">{formatNum(balance)}</span>
                 </button>
                 <button
@@ -1384,10 +1362,9 @@ export default function App() {
               </div>
             </div>
 
-            {/* STEP 1: SEARCH & PICK ROBLOX USER OR FRIEND */}
+            {/* STEP 1: SEARCH & REAL FRIENDS LIST */}
             {!selectedFriend && (
               <div className="px-5 pb-5 space-y-3.5">
-                {/* Rounded Pill Search Input */}
                 <div className="relative">
                   <Search className="w-4 h-4 text-[#9A9EA9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -1397,16 +1374,16 @@ export default function App() {
                     value={friendSearch}
                     onChange={(e) => setFriendSearch(e.target.value)}
                     autoFocus
-                    className="w-full h-10 pl-10 pr-9 rounded-full bg-[#121215] border border-[#343742] text-[14px] text-white placeholder:text-[#9A9EA9] focus:outline-none focus:border-[#5C6170]"
+                    className="w-full h-10 pl-10 pr-9 rounded-full bg-[#14161A] border border-[#3A3E4A] text-[14px] text-white placeholder:text-[#8E929E] focus:outline-none focus:border-[#5C6170]"
                   />
                   {isSearchingRoblox ? (
-                    <Loader2 className="w-4 h-4 text-[#9A9EA9] animate-spin absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    <Loader2 className="w-4 h-4 text-[#8E929E] animate-spin absolute right-3.5 top-1/2 -translate-y-1/2" />
                   ) : (
                     friendSearch && (
                       <button
                         type="button"
                         onClick={() => setFriendSearch('')}
-                        className="p-0.5 rounded-full text-[#9A9EA9] hover:text-white absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                        className="p-0.5 rounded-full text-[#8E929E] hover:text-white absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
                         aria-label="Clear search"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1415,7 +1392,7 @@ export default function App() {
                   )}
                 </div>
 
-                {/* GREEN CONFIRMATION BANNER DIRECTLY UNDERNEATH SEARCH TEXTBOX */}
+                {/* CONFIRMATION BANNER UNDER SEARCH TEXTBOX */}
                 {lastSentBanner && (
                   <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#00D26A]/12 border border-[#00D26A]/35 text-[13px] text-[#E8FFF3]">
                     <div className="flex items-center gap-2 min-w-0">
@@ -1439,8 +1416,8 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="space-y-3 max-h-[310px] overflow-y-auto pr-1">
-                  {/* LIVE ROBLOX USERS SECTION */}
+                <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
+                  {/* LIVE ROBLOX RESULTS */}
                   {friendSearch.trim().length >= 2 && (
                     <div>
                       <p className="text-[12px] font-bold uppercase tracking-wider text-[#9A9EA9] mb-1.5 px-1">
@@ -1457,14 +1434,15 @@ export default function App() {
                           {uniqueLiveResults.map((user) => (
                             <div
                               key={user.id}
-                              className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-xl hover:bg-white/[0.06] transition-colors group"
+                              onClick={() => selectUserForSend(user)}
+                              className="w-full flex items-center justify-between px-2 py-2 rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer text-left group"
                             >
-                              <button
-                                type="button"
-                                onClick={() => selectUserForSend(user)}
-                                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
-                              >
-                                <UserAvatar user={user} size="md" />
+                              <div className="flex items-center gap-3 min-w-0">
+                                <AvatarCircle
+                                  avatarUrl={user.avatarUrl}
+                                  name={user.displayName || user.username}
+                                  size="md"
+                                />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5">
                                     <span className="text-[14px] font-bold text-white truncate">
@@ -1474,65 +1452,49 @@ export default function App() {
                                       <BadgeCheck className="w-4 h-4 text-[#335FFF] shrink-0" />
                                     )}
                                     {user.hasPlus && (
-                                      <PlusHexIcon className="w-3.5 h-3.5 text-[#9A9EA9] shrink-0" />
+                                      <PlusBadgeIcon
+                                        className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
+                                        customUrl={assets.plusIconUrl}
+                                      />
                                     )}
                                   </div>
                                   <p className="text-[12px] text-[#9A9EA9] truncate">
                                     @{user.username}
                                   </p>
                                 </div>
-                              </button>
+                              </div>
+
                               <button
                                 type="button"
-                                onClick={() => handleAddFriendOnly(user)}
-                                className="px-3 py-1.5 rounded-lg bg-[#2B2E36] hover:bg-[#373B46] text-white text-[12px] font-bold transition-colors cursor-pointer shrink-0"
+                                onClick={(e) => handleAddFriendToList(user, e)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2B2E36] hover:bg-[#3A3E4B] text-[#E4E6EB] text-[12px] font-bold cursor-pointer shrink-0"
                               >
+                                <UserPlus className="w-3.5 h-3.5" />
                                 Add
                               </button>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        !exactMatchExists && (
-                          /* Neutral Grey Add-First Fallback Row (NOT blue) */
-                          <div className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#262932] border border-[#343844]">
-                            <button
-                              type="button"
-                              onClick={() => handleAddManualFriend(friendSearch, true)}
-                              className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-                            >
-                              <div className="w-8 h-8 rounded-full bg-[#363A44] flex items-center justify-center shrink-0">
-                                <UserPlus className="w-4 h-4 text-white" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-[13px] font-bold text-white truncate">
-                                  {friendSearch.trim().replace(/^@/, '')}
-                                </p>
-                                <p className="text-[11px] text-[#9A9EA9]">
-                                  Click to send or Add to My friends
-                                </p>
-                              </div>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAddManualFriend(friendSearch, false)}
-                              className="px-3 py-1.5 rounded-lg bg-[#2B2E36] hover:bg-[#373B46] border border-[#3E4352] text-white text-[12px] font-bold transition-colors cursor-pointer shrink-0"
-                            >
-                              Add
-                            </button>
-                          </div>
-                        )
+                        <p className="py-3 text-center text-[13px] text-[#9A9EA9]">
+                          No Roblox users found for &ldquo;{friendSearch.trim()}&rdquo;
+                        </p>
                       )}
                     </div>
                   )}
 
-                  {/* MY FRIENDS (41) */}
+                  {/* REAL MY FRIENDS LIST */}
                   <div>
                     <p className="text-[14px] font-bold text-white mb-2 px-1">
-                      My friends ({displayedFriendCount})
+                      My friends ({totalFriendsCount})
                     </p>
 
-                    {filteredFriends.length === 0 ? (
+                    {isLoadingFriends && friends.length === 0 ? (
+                      <div className="py-6 flex items-center justify-center gap-2 text-[13px] text-[#9A9EA9]">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Loading real Roblox friends...</span>
+                      </div>
+                    ) : filteredFriends.length === 0 ? (
                       <div className="py-4 text-center text-[13px] text-[#9A9EA9]">
                         No matching friends in your list.
                       </div>
@@ -1546,7 +1508,11 @@ export default function App() {
                             className="w-full flex items-center justify-between px-2 py-2 rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer text-left group"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <UserAvatar user={friend} size="md" />
+                              <AvatarCircle
+                                avatarUrl={friend.avatarUrl}
+                                name={friend.displayName || friend.username}
+                                size="md"
+                              />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <span className="text-[14px] font-bold text-white truncate">
@@ -1556,7 +1522,10 @@ export default function App() {
                                     <BadgeCheck className="w-4 h-4 text-[#335FFF] shrink-0" />
                                   )}
                                   {friend.hasPlus && (
-                                    <PlusHexIcon className="w-3.5 h-3.5 text-[#9A9EA9] shrink-0" />
+                                    <PlusBadgeIcon
+                                      className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
+                                      customUrl={assets.plusIconUrl}
+                                    />
                                   )}
                                 </div>
                                 <p className="text-[12px] text-[#9A9EA9] truncate">
@@ -1574,11 +1543,15 @@ export default function App() {
               </div>
             )}
 
-            {/* STEP 2: ENTER ROBUX AMOUNT FOR SELECTED USER */}
+            {/* STEP 2: ENTER AMOUNT */}
             {selectedFriend && (
               <form onSubmit={handleConfirmSend} className="px-5 pb-5 space-y-4">
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-[#121215] border border-[#272930]">
-                  <UserAvatar user={selectedFriend} size="md" />
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-[#14161A] border border-[#2A2D36]">
+                  <AvatarCircle
+                    avatarUrl={selectedFriend.avatarUrl}
+                    name={selectedFriend.displayName || selectedFriend.username}
+                    size="md"
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[15px] font-bold text-white truncate">
@@ -1588,7 +1561,10 @@ export default function App() {
                         <BadgeCheck className="w-4 h-4 text-[#335FFF] shrink-0" />
                       )}
                       {selectedFriend.hasPlus && (
-                        <PlusHexIcon className="w-3.5 h-3.5 text-[#9A9EA9] shrink-0" />
+                        <PlusBadgeIcon
+                          className="w-3.5 h-3.5 text-[#A5A9B5] shrink-0"
+                          customUrl={assets.plusIconUrl}
+                        />
                       )}
                     </div>
                     <p className="text-[12px] text-[#9A9EA9] truncate">
@@ -1618,7 +1594,10 @@ export default function App() {
                   </div>
 
                   <div className="relative">
-                    <RobuxIcon className="w-5 h-[22px] text-white absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <RobuxIcon
+                      className="w-5 h-5 text-white absolute left-3.5 top-1/2 -translate-y-1/2"
+                      customUrl={assets.robuxIconUrl}
+                    />
                     <input
                       id="modal-send-amt"
                       type="text"
@@ -1630,7 +1609,7 @@ export default function App() {
                         setSendAmount(e.target.value.replace(/[^0-9]/g, ''));
                         setSendError(null);
                       }}
-                      className="w-full h-12 pl-11 pr-4 rounded-xl bg-[#121215] border border-[#343742] text-[18px] font-extrabold text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
+                      className="w-full h-12 pl-11 pr-4 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[18px] font-extrabold text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
                     />
                   </div>
 
@@ -1643,7 +1622,7 @@ export default function App() {
                           setSendAmount(String(preset));
                           setSendError(null);
                         }}
-                        className="py-1.5 rounded-lg bg-[#2B2E36] hover:bg-[#363A44] text-[12px] font-bold text-[#E4E6EB] transition-colors cursor-pointer"
+                        className="py-1.5 rounded-lg bg-[#262932] hover:bg-[#323642] text-[12px] font-bold text-[#E4E6EB] transition-colors cursor-pointer"
                       >
                         {formatNum(preset)}
                       </button>
@@ -1665,7 +1644,7 @@ export default function App() {
                     maxLength={60}
                     value={sendNote}
                     onChange={(e) => setSendNote(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#121215] border border-[#343742] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
                   />
                 </div>
 
@@ -1699,34 +1678,34 @@ export default function App() {
       )}
 
       {/* ====================================================================
-          MODAL 2: ACCOUNT & ROBUX SETTINGS
+          MODAL 2: SETTINGS (BALANCE, ACCOUNT SYNC & CUSTOM OFFICIAL ICONS)
          ==================================================================== */}
-      {balanceModalOpen && (
+      {settingsModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
-          onClick={() => setBalanceModalOpen(false)}
+          onClick={() => setSettingsModalOpen(false)}
         >
           <div
-            className="w-full max-w-[400px] bg-[#181A1F] border border-[#272930] rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-[440px] bg-[#1B1D22] border border-[#2C2F38] rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#272930]">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2D36]">
               <h2 className="text-[15px] font-bold text-white">
-                Account &amp; Robux Settings
+                Account, Robux &amp; Custom Icons
               </h2>
               <button
                 type="button"
-                onClick={() => setBalanceModalOpen(false)}
+                onClick={() => setSettingsModalOpen(false)}
                 className="p-1 rounded-lg text-[#B8BCC6] hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
-              {/* Custom Balance */}
+            <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+              {/* Custom Robux Balance */}
               <form onSubmit={handleSaveBalance} className="space-y-3">
                 <label
                   htmlFor="custom-robux-input"
@@ -1735,7 +1714,10 @@ export default function App() {
                   Robux Balance
                 </label>
                 <div className="relative">
-                  <RobuxIcon className="w-4 h-[18px] text-white absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <RobuxIcon
+                    className="w-4 h-4 text-white absolute left-3.5 top-1/2 -translate-y-1/2"
+                    customUrl={assets.robuxIconUrl}
+                  />
                   <input
                     id="custom-robux-input"
                     type="text"
@@ -1744,17 +1726,17 @@ export default function App() {
                     onChange={(e) =>
                       setBalanceInput(e.target.value.replace(/[^0-9]/g, ''))
                     }
-                    className="w-full h-11 pl-10 pr-3 rounded-xl bg-[#121215] border border-[#343742] text-[15px] font-bold text-white focus:outline-none focus:border-[#335FFF]"
+                    className="w-full h-10 pl-10 pr-3 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[15px] font-bold text-white focus:outline-none focus:border-[#335FFF]"
                   />
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  {[9, 2000, 24000, 100000, 1000000].map((preset) => (
+                  {[9, 2000, 24000, 67509, 1000000].map((preset) => (
                     <button
                       key={preset}
                       type="button"
                       onClick={() => setBalanceInput(String(preset))}
-                      className="px-2.5 py-1 rounded-lg bg-[#2B2E36] hover:bg-[#363A44] text-[12px] font-bold text-[#E4E6EB] cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-[#262932] hover:bg-[#323642] text-[12px] font-bold text-[#E4E6EB] cursor-pointer"
                     >
                       {formatNum(preset)}
                     </button>
@@ -1763,22 +1745,22 @@ export default function App() {
 
                 <button
                   type="submit"
-                  className="w-full h-10 rounded-xl bg-[#335FFF] hover:bg-[#2952E3] text-white text-[13px] font-bold cursor-pointer"
+                  className="w-full h-9 rounded-xl bg-[#335FFF] hover:bg-[#2952E3] text-white text-[13px] font-bold cursor-pointer"
                 >
                   Save Robux Balance
                 </button>
               </form>
 
-              {/* Sync Logged-in Roblox Account */}
+              {/* Sync Roblox Account & Real Friends */}
               <form
                 onSubmit={handleSyncProfile}
-                className="pt-4 border-t border-[#272930] space-y-2.5"
+                className="pt-4 border-t border-[#2A2D36] space-y-2.5"
               >
                 <label
                   htmlFor="sync-profile-input"
                   className="block text-[12px] font-semibold text-[#B8BCC6]"
                 >
-                  Your Roblox Account (fetches real avatar)
+                  Your Roblox Account (fetches real avatar &amp; friends)
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1787,76 +1769,124 @@ export default function App() {
                     placeholder="Roblox username..."
                     value={profileUsernameInput}
                     onChange={(e) => setProfileUsernameInput(e.target.value)}
-                    className="flex-1 h-10 px-3 rounded-xl bg-[#121215] border border-[#343742] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
+                    className="flex-1 h-9 px-3 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
                   />
                   <button
                     type="submit"
                     disabled={isLoadingProfile}
-                    className="px-4 h-10 rounded-xl bg-[#2B2E36] hover:bg-[#363A44] text-white text-[13px] font-bold cursor-pointer disabled:opacity-60"
+                    className="px-4 h-9 rounded-xl bg-[#2B2E36] hover:bg-[#373B46] text-white text-[13px] font-bold cursor-pointer disabled:opacity-60"
                   >
                     {isLoadingProfile ? '...' : 'Sync'}
                   </button>
                 </div>
               </form>
 
-              {/* Paste Custom Avatar URL */}
-              <form
-                onSubmit={handleSaveCustomAvatarUrl}
-                className="pt-4 border-t border-[#272930] space-y-2.5"
-              >
-                <label
-                  htmlFor="custom-avatar-url"
-                  className="block text-[12px] font-semibold text-[#B8BCC6]"
-                >
-                  Custom Avatar Image URL (optional)
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="custom-avatar-url"
-                    type="url"
-                    placeholder="https://tr.rbxcdn.com/..."
-                    value={customAvatarUrlInput}
-                    onChange={(e) => setCustomAvatarUrlInput(e.target.value)}
-                    className="flex-1 h-10 px-3 rounded-xl bg-[#121215] border border-[#343742] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 h-10 rounded-xl bg-[#2B2E36] hover:bg-[#363A44] text-white text-[13px] font-bold cursor-pointer"
-                  >
-                    Save
-                  </button>
-                </div>
-              </form>
-
-              {/* Add Friend to My friends */}
-              <div className="pt-4 border-t border-[#272930] space-y-2.5">
+              {/* Quick Add Real Friend */}
+              <div className="pt-4 border-t border-[#2A2D36] space-y-2.5">
                 <label
                   htmlFor="quick-add-friend"
                   className="block text-[12px] font-semibold text-[#B8BCC6]"
                 >
-                  Add Friend by Roblox Username
+                  Add Real Roblox Friend by Username
                 </label>
                 <div className="flex gap-2">
                   <input
                     id="quick-add-friend"
                     type="text"
-                    placeholder="Friend's username..."
+                    placeholder="Friend's Roblox username..."
                     value={quickAddUsername}
                     onChange={(e) => setQuickAddUsername(e.target.value)}
-                    className="flex-1 h-10 px-3 rounded-xl bg-[#121215] border border-[#343742] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
+                    className="flex-1 h-9 px-3 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
                   />
                   <button
                     type="button"
-                    onClick={() => {
-                      if (quickAddUsername.trim().length >= 2) {
-                        handleAddManualFriend(quickAddUsername, false);
-                        setQuickAddUsername('');
-                      }
-                    }}
-                    className="px-4 h-10 rounded-xl bg-[#2B2E36] hover:bg-[#363A44] text-white text-[13px] font-bold cursor-pointer"
+                    onClick={handleQuickAddByUsername}
+                    className="px-4 h-9 rounded-xl bg-[#2B2E36] hover:bg-[#373B46] text-white text-[13px] font-bold cursor-pointer"
                   >
                     Add
                   </button>
+                </div>
+              </div>
+
+              {/* CUSTOM OFFICIAL ICONS (URL OR FILE UPLOAD) */}
+              <div className="pt-4 border-t border-[#2A2D36] space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[12px] font-bold text-white">
+                    <ImageIcon className="w-3.5 h-3.5 text-[#9A9EA9]" />
+                    Custom Icons &amp; Logo (Paste URL or Upload PNG/SVG)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAssets(DEFAULT_ASSETS);
+                      showToast('Icons reset to default');
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9A9EA9] hover:text-white cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset
+                  </button>
+                </div>
+
+                {[
+                  { key: 'logoUrl', label: 'Roblox Wordmark Logo' },
+                  { key: 'robuxIconUrl', label: 'Robux Icon' },
+                  { key: 'plusIconUrl', label: 'Roblox Plus Icon' },
+                  { key: 'entrenchedIconUrl', label: 'Entrenched Decoy Head Icon' },
+                ].map((item) => (
+                  <div key={item.key} className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-[#9A9EA9]">
+                      {item.label}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="https://... or upload ->"
+                        value={assets[item.key] || ''}
+                        onChange={(e) =>
+                          setAssets((prev) => ({
+                            ...prev,
+                            [item.key]: e.target.value,
+                            ...(item.key === 'logoUrl' ? { logoInvert: false } : {}),
+                          }))
+                        }
+                        className="flex-1 h-9 px-3 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[12px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
+                      />
+                      <label className="px-3 h-9 rounded-xl bg-[#2B2E36] hover:bg-[#373B46] text-white text-[12px] font-bold flex items-center justify-center cursor-pointer shrink-0">
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*,.svg"
+                          onChange={handleAssetFileUpload(item.key)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Grab real Entrenched Game Pass icon by Roblox Game Pass ID */}
+                <div className="space-y-1 pt-1">
+                  <label className="block text-[11px] font-semibold text-[#9A9EA9]">
+                    Or Fetch Real Game Pass Icon by Roblox Game Pass ID
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Game Pass ID (e.g. 12345678)"
+                      value={gamePassInput}
+                      onChange={(e) => setGamePassInput(e.target.value)}
+                      className="flex-1 h-9 px-3 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[12px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
+                    />
+                    <button
+                      type="button"
+                      disabled={isLoadingGamePass}
+                      onClick={handleFetchGamePass}
+                      className="px-3 h-9 rounded-xl bg-[#2B2E36] hover:bg-[#373B46] text-white text-[12px] font-bold cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                      {isLoadingGamePass ? '...' : 'Fetch'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1875,10 +1905,10 @@ export default function App() {
           onClick={() => setHistoryModalOpen(false)}
         >
           <div
-            className="w-full max-w-[420px] bg-[#181A1F] border border-[#272930] rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-[420px] bg-[#1B1D22] border border-[#2C2F38] rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#272930]">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2D36]">
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-[#B8BCC6]" />
                 <h2 className="text-[15px] font-bold text-white">
@@ -1903,7 +1933,7 @@ export default function App() {
                 history.map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-[#121215] border border-[#272930]"
+                    className="flex items-center justify-between p-3 rounded-xl bg-[#14161A] border border-[#262932]"
                   >
                     <div className="min-w-0">
                       <p className="text-[13px] font-bold text-white truncate">
@@ -1915,7 +1945,10 @@ export default function App() {
                     </div>
                     <div className="flex items-center gap-1 text-[13px] font-extrabold text-white shrink-0">
                       <span>-</span>
-                      <RobuxIcon className="w-3.5 h-4" />
+                      <RobuxIcon
+                        className="w-3.5 h-3.5"
+                        customUrl={assets.robuxIconUrl}
+                      />
                       <span className="tabular-nums">{formatNum(tx.amount)}</span>
                     </div>
                   </div>
@@ -1924,7 +1957,7 @@ export default function App() {
             </div>
 
             {history.length > 0 && (
-              <div className="px-4 py-3 border-t border-[#272930] flex justify-end">
+              <div className="px-4 py-3 border-t border-[#2A2D36] flex justify-end">
                 <button
                   type="button"
                   onClick={() => setHistory([])}
