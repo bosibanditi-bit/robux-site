@@ -441,26 +441,7 @@ export default function App() {
 
       if (data?.friends && data.friends.length > 0) {
         setTotalFriendsCount(data.totalFriends || data.friends.length);
-        setFriends((prev) => {
-          const existingMap = new Map(
-            data.friends.map((f) => [f.username.toLowerCase(), f])
-          );
-          // Keep any manually added real users at top if not in friends list
-          const extras = prev.filter(
-            (p) => p.avatarUrl && !existingMap.has(p.username.toLowerCase())
-          );
-          return [...extras, ...data.friends];
-        });
-      } else {
-        // Fallback to guaranteed real Roblox users with real avatars
-        const fallbackUsers = await lookupExactRobloxUsers(
-          REAL_FALLBACK_USERNAMES,
-          controller.signal
-        );
-        if (!controller.signal.aborted && fallbackUsers.length > 0) {
-          setFriends(fallbackUsers);
-          setTotalFriendsCount(Math.max(41, fallbackUsers.length));
-        }
+        setFriends(data.friends);
       }
       setIsLoadingFriends(false);
     })();
