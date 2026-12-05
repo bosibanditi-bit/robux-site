@@ -179,7 +179,7 @@ async function searchRobloxUsers(query, signal) {
 }
 
 // ============================================================================
-// 3. EXACT ROBLOX WORDMARK, HEXAGON ICONS & AVATARS
+// 3. EXACT ROBLOX WORDMARK, ICONS & AVATARS
 // ============================================================================
 
 const RobloxWordmark = ({ assets }) => {
@@ -255,14 +255,12 @@ const RobuxIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
 
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      {/* Outer rounded hexagon ring */}
       <path
         d="M10.75 2.1a2.5 2.5 0 0 1 2.5 0l6.6 3.81a2.5 2.5 0 0 1 1.25 2.17v7.84a2.5 2.5 0 0 1-1.25 2.17l-6.6 3.81a2.5 2.5 0 0 1-2.5 0l-6.6-3.81a2.5 2.5 0 0 1-1.25-2.17V8.08a2.5 2.5 0 0 1 1.25-2.17l6.6-3.81Z"
         stroke="currentColor"
         strokeWidth="2.1"
         strokeLinejoin="round"
       />
-      {/* Solid inner hexagon with hollow square cutout */}
       <path
         fillRule="evenodd"
         clipRule="evenodd"
@@ -273,7 +271,6 @@ const RobuxIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
   );
 };
 
-/** Exact Hexagon 'P' Roblox Plus Icon matching your screenshots */
 const PlusHexIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
   const [imgErr, setImgErr] = useState(false);
 
@@ -295,13 +292,13 @@ const PlusHexIcon = ({ className = 'w-5 h-5', customUrl = '' }) => {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <path
-        d="M10.75 2.4a2.5 2.5 0 0 1 2.5 0l6.2 3.58a2.5 2.5 0 0 1 1.25 2.17v7.7a2.5 2.5 0 0 1-1.25 2.17l-6.2 3.58a2.5 2.5 0 0 1-2.5 0l-6.2-3.58A2.5 2.5 0 0 1 3.3 15.85v-7.7a2.5 2.5 0 0 1 1.25-2.17l6.2-3.58Z"
+        d="M10.8 2.2a2.4 2.4 0 0 1 2.4 0l6.4 3.7a2.4 2.4 0 0 1 1.2 2.08v8.04a2.4 2.4 0 0 1-1.2 2.08l-6.4 3.7a2.4 2.4 0 0 1-2.4 0l-6.4-3.7a2.4 2.4 0 0 1-1.2-2.08V7.98a2.4 2.4 0 0 1 1.2-2.08l6.4-3.7Z"
         stroke="currentColor"
-        strokeWidth="1.9"
+        strokeWidth="2.1"
         strokeLinejoin="round"
       />
       <path
-        d="M9.4 16.4V7.7h3.4c1.75 0 2.9.98 2.9 2.65 0 1.7-1.15 2.68-2.9 2.68h-1.5v3.37H9.4Zm1.9-4.9h1.35c.78 0 1.22-.42 1.22-1.13 0-.7-.44-1.1-1.22-1.1H11.3v2.23Z"
+        d="M9.1 16.5V7.5h3.7c1.95 0 3.2 1.05 3.2 2.85 0 1.8-1.25 2.85-3.2 2.85h-1.65v3.3H9.1Zm2.05-5.05h1.5c.85 0 1.35-.43 1.35-1.15 0-.72-.5-1.13-1.35-1.13h-1.5v2.28Z"
         fill="currentColor"
       />
     </svg>
@@ -316,11 +313,7 @@ const AvatarCircle = ({ avatarUrl, name, size = 'md' }) => {
   }, [avatarUrl]);
 
   const sizeCls =
-    size === 'sm'
-      ? 'w-7 h-7'
-      : size === 'lg'
-      ? 'w-14 h-14'
-      : 'w-10 h-10';
+    size === 'sm' ? 'w-7 h-7' : size === 'lg' ? 'w-14 h-14' : 'w-10 h-10';
 
   if (avatarUrl && !imgErr) {
     return (
@@ -386,7 +379,6 @@ export default function App() {
   const [isSearchingRoblox, setIsSearchingRoblox] = useState(false);
   const [selectedFriend, setSelectedFriend] = useState(null);
   const [sendAmount, setSendAmount] = useState('');
-  const [sendNote, setSendNote] = useState('');
   const [sendError, setSendError] = useState(null);
   const [isSending, setIsSending] = useState(false);
   const [lastSentBanner, setLastSentBanner] = useState(null);
@@ -406,20 +398,20 @@ export default function App() {
   useEffect(() => saveLS(STORAGE_KEYS.PROFILE, profile), [profile]);
   useEffect(() => saveLS(STORAGE_KEYS.ASSETS, assets), [assets]);
 
-  // Load Plus Jakarta Sans font
+  // Load Montserrat + Plus Jakarta Sans
   useEffect(() => {
-    const id = 'rblx-builder-font';
+    const id = 'rblx-builder-fonts';
     if (!document.getElementById(id)) {
       const link = document.createElement('link');
       link.id = id;
       link.rel = 'stylesheet';
       link.href =
-        'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+        'https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
       document.head.appendChild(link);
     }
   }, []);
 
-  // Auto-load REAL profile + REAL friends (or real random newer players)
+  // Auto-load REAL profile + REAL friends (or real random normal players)
   useEffect(() => {
     const controller = new AbortController();
     setIsLoadingFriends(true);
@@ -532,7 +524,7 @@ export default function App() {
       handleAddFriendToList(fetched[0]);
       setQuickAddUsername('');
     } else {
-      showToast(`Roblox user "${clean}" not found`);
+      showToast(`User "${clean}" not found`);
     }
   };
 
@@ -540,7 +532,6 @@ export default function App() {
     setSelectedFriend(null);
     setFriendSearch('');
     setSendAmount('');
-    setSendNote('');
     setSendError(null);
     setIsSending(false);
     setSendModalOpen(true);
@@ -580,7 +571,7 @@ export default function App() {
       }
       showToast(`Synced ${data.profile.displayName}!`);
     } else {
-      showToast(`Could not find Roblox user "${clean}"`);
+      showToast(`Could not find user "${clean}"`);
     }
   };
 
@@ -616,9 +607,7 @@ export default function App() {
       return;
     }
     if (amt > balance) {
-      setSendError(
-        `Insufficient Robux. Click your balance (${formatNum(balance)}) to add more.`
-      );
+      setSendError(`Insufficient Robux balance (${formatNum(balance)}).`);
       return;
     }
 
@@ -630,7 +619,6 @@ export default function App() {
         id: `RBLX-${Math.floor(1000000 + Math.random() * 9000000)}`,
         recipient: recipientName,
         amount: amt,
-        note: sendNote.trim(),
         timestamp: new Date().toLocaleTimeString([], {
           hour: 'numeric',
           minute: '2-digit',
@@ -644,7 +632,6 @@ export default function App() {
       setSelectedFriend(null);
       setFriendSearch('');
       setSendAmount('');
-      setSendNote('');
       setLastSentBanner({ amount: amt, username: recipientName });
 
       window.setTimeout(() => {
@@ -652,6 +639,8 @@ export default function App() {
       }, 40);
     }, 600);
   };
+
+  const displayFont = { fontFamily: "'Montserrat', 'Plus Jakarta Sans', sans-serif" };
 
   const sidebarItems = [
     { label: 'Home', icon: Home },
@@ -679,9 +668,9 @@ export default function App() {
       }}
     >
       {/* ====================================================================
-          TOP NAVIGATION BAR (Matches Roblox Exact Height & Spacing)
+          TOP NAVIGATION BAR
          ==================================================================== */}
-      <header className="sticky top-0 z-40 h-12 bg-[#191B1F] border-b border-[#272A32] px-4 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 h-11 bg-[#191B1F] border-b border-white/[0.04] px-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-6 lg:gap-8 min-w-0">
           <button
             type="button"
@@ -727,7 +716,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3.5 sm:gap-4 shrink-0">
+        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
           <button
             type="button"
             onClick={openSettingsModal}
@@ -736,21 +725,21 @@ export default function App() {
           >
             <AvatarCircle
               avatarUrl={profile.avatarUrl}
-              name={profile.displayName}
+              name={profile.username}
               size="sm"
             />
-            <span className="text-[13px] font-bold text-white max-w-[120px] truncate">
-              {profile.displayName}
+            <span className="text-[13.5px] font-semibold text-[#E4E6EB] max-w-[160px] truncate">
+              {profile.username}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setHistoryModalOpen(true)}
-            className="relative p-1.5 rounded-lg text-[#E4E6EB] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="relative p-1 rounded-lg text-[#B8BCC6] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             title="Notifications"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-[23px] h-[23px] stroke-[1.7]" />
             {history.length > 0 && (
               <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#335FFF]" />
             )}
@@ -759,11 +748,11 @@ export default function App() {
           <button
             type="button"
             onClick={openSettingsModal}
-            className="flex items-center gap-1.5 px-1.5 py-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-1 py-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
             title="Robux Balance"
           >
             <RobuxIcon
-              className="w-[22px] h-[22px] text-white"
+              className="w-[26px] h-[26px] text-[#B8BCC6]"
               customUrl={assets.robuxIconUrl}
             />
             <span className="text-[15px] font-bold text-white tabular-nums">
@@ -774,10 +763,10 @@ export default function App() {
           <button
             type="button"
             onClick={openSettingsModal}
-            className="p-1.5 rounded-lg text-[#E4E6EB] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-[#B8BCC6] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             title="Settings & Custom Icons"
           >
-            <Settings className="w-5 h-5" />
+            <Settings className="w-[24px] h-[24px] stroke-[1.7]" />
           </button>
         </div>
       </header>
@@ -793,14 +782,13 @@ export default function App() {
           />
         )}
 
-        {/* LEFT SIDEBAR (Matches Roblox's larger 230px sidebar) */}
+        {/* LEFT SIDEBAR */}
         <aside
-          className={`fixed lg:sticky top-12 left-0 z-30 h-[calc(100vh-3rem)] w-[235px] shrink-0 bg-[#121215] border-r border-[#23252C] flex flex-col justify-between overflow-y-auto transition-transform duration-200 ${
+          className={`fixed lg:sticky top-11 left-0 z-30 h-[calc(100vh-2.75rem)] w-[235px] shrink-0 bg-[#121215] border-r border-white/[0.06] flex flex-col justify-between overflow-y-auto transition-transform duration-200 ${
             mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           }`}
         >
           <div className="p-3.5 space-y-2">
-            {/* Profile Header */}
             <button
               type="button"
               onClick={openSettingsModal}
@@ -824,7 +812,6 @@ export default function App() {
               </div>
             </button>
 
-            {/* Navigation Items */}
             <nav className="space-y-1">
               {sidebarItems.map((item) => {
                 const IconComp = item.icon;
@@ -852,7 +839,6 @@ export default function App() {
               })}
             </nav>
 
-            {/* Sidebar Roblox Plus Promo Card (exact match to screenshots) */}
             <div className="pt-3">
               <div className="rounded-xl border border-[#2A2C35] bg-[#16171C] p-3.5 space-y-2.5">
                 <PlusHexIcon
@@ -874,11 +860,8 @@ export default function App() {
           </div>
         </aside>
 
-        {/* ==================================================================
-            MAIN CONTENT AREA
-           ================================================================== */}
+        {/* MAIN CONTENT AREA */}
         <main className="flex-1 min-w-0 relative overflow-x-hidden pb-14">
-          {/* Subtle Wireframe Background */}
           <div
             className="absolute inset-x-0 top-0 h-[360px] pointer-events-none opacity-25"
             style={{
@@ -900,7 +883,10 @@ export default function App() {
                   className="w-6 h-6 text-white"
                   customUrl={assets.robuxIconUrl}
                 />
-                <span className="text-[22px] font-extrabold text-white tabular-nums leading-none">
+                <span
+                  style={displayFont}
+                  className="text-[22px] font-bold text-white tabular-nums leading-none"
+                >
                   {formatNum(balance)}
                 </span>
               </button>
@@ -916,65 +902,81 @@ export default function App() {
             </div>
           </div>
 
-          <div className="relative z-10 max-w-[820px] mx-auto px-4 sm:px-6">
+          <div className="relative z-10 max-w-[840px] mx-auto px-4 sm:px-6">
             {/* Hero Title */}
-            <div className="text-center pt-6 pb-12 sm:pt-8 sm:pb-14">
-              <h1 className="text-[38px] sm:text-[50px] font-extrabold tracking-tight text-white leading-[1.08]">
+            <div className="text-center pt-5 pb-12 sm:pt-7 sm:pb-14">
+              <h1
+                style={displayFont}
+                className="text-[38px] sm:text-[54px] font-bold tracking-[-0.02em] text-white leading-[1.12]"
+              >
                 Enjoy up to 25%
                 <br />
                 more Robux
               </h1>
             </div>
 
-            {/* ==============================================================
-                SECTION 1: ROBUX PACKAGES (Unified Card matching screenshot)
-               ============================================================== */}
+            {/* SECTION 1: ROBUX PACKAGES */}
             <section className="mb-12">
-              <h2 className="text-[22px] font-extrabold text-white tracking-tight mb-4">
+              <h2
+                style={displayFont}
+                className="text-[22px] font-bold text-white tracking-[-0.01em] mb-4"
+              >
                 Robux packages
               </h2>
 
-              <div className="bg-[#16171C] border border-[#262932] rounded-2xl px-6 py-3 divide-y divide-white/[0.05]">
+              <div className="bg-[#16171C] rounded-2xl px-6 py-4 space-y-2">
                 {ALL_PACKAGES.map((pkg) => (
                   <div
                     key={pkg.robux}
-                    className="py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                    className="py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
                   >
-                    <div className="flex items-center gap-3.5 flex-wrap">
-                      <div className="flex items-center gap-2.5 min-w-[125px]">
-                        <RobuxIcon
-                          className="w-6 h-6 text-white shrink-0"
-                          customUrl={assets.robuxIconUrl}
-                        />
-                        <span className="text-[24px] font-extrabold text-white tabular-nums tracking-tight">
-                          {formatNum(pkg.robux)}
-                        </span>
+                    <div className="flex items-center flex-wrap sm:flex-nowrap gap-y-2">
+                      {/* Left group: Main Robux + Crossed-out Old Robux tightly paired */}
+                      <div className="flex items-center gap-3 sm:w-[275px] shrink-0">
+                        <div className="flex items-center gap-2.5">
+                          <RobuxIcon
+                            className="w-[26px] h-[26px] text-white shrink-0"
+                            customUrl={assets.robuxIconUrl}
+                          />
+                          <span
+                            style={displayFont}
+                            className="text-[26px] font-bold text-white tabular-nums tracking-[-0.02em] leading-none"
+                          >
+                            {formatNum(pkg.robux)}
+                          </span>
+                        </div>
+
+                        <div className="relative inline-flex items-center gap-1.5 text-[#A5A9B5] text-[18px] font-semibold leading-none px-0.5">
+                          <RobuxIcon
+                            className="w-[18px] h-[18px] text-[#A5A9B5] shrink-0"
+                            customUrl={assets.robuxIconUrl}
+                          />
+                          <span style={displayFont} className="tabular-nums">
+                            {formatNum(pkg.oldRobux)}
+                          </span>
+                          <span className="absolute left-0 right-0 top-1/2 h-[1.5px] bg-[#A5A9B5] -translate-y-1/2 pointer-events-none" />
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[#9A9EA9] line-through text-[16px] font-semibold">
-                        <RobuxIcon
-                          className="w-4 h-4 opacity-75"
-                          customUrl={assets.robuxIconUrl}
-                        />
-                        <span className="tabular-nums">{formatNum(pkg.oldRobux)}</span>
-                      </div>
-
-                      <span className="px-3 py-1 rounded-full bg-[#242730] text-[#E4E6EB] text-[12px] font-bold">
-                        {pkg.bonus}
-                      </span>
-
-                      {pkg.forYou && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#242730] text-[#E4E6EB] text-[12px] font-bold">
-                          <Star className="w-3.5 h-3.5 fill-current" />
-                          For you
+                      {/* Vertically aligned bonus pills column */}
+                      <div className="flex items-center gap-2">
+                        <span className="px-3 py-1 rounded-full bg-[#242730] text-[#E4E6EB] text-[12px] font-bold whitespace-nowrap">
+                          {pkg.bonus}
                         </span>
-                      )}
+
+                        {pkg.forYou && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#242730] text-[#E4E6EB] text-[12px] font-bold whitespace-nowrap">
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            For you
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => handleBuyPackage(pkg.robux)}
-                      className={`w-full sm:w-44 h-11 rounded-[10px] text-white text-[14px] font-bold transition-colors cursor-pointer shrink-0 ${
+                      className={`w-full sm:w-[215px] h-11 rounded-[10px] text-white text-[14px] font-bold transition-colors cursor-pointer shrink-0 ${
                         pkg.forYou
                           ? 'bg-[#335FFF] hover:bg-[#2952E3]'
                           : 'bg-[#2B2E36] hover:bg-[#373B46]'
@@ -987,9 +989,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* ==============================================================
-                SECTION 2: NEW ON ROBLOX
-               ============================================================== */}
+            {/* SECTION 2: NEW ON ROBLOX */}
             <section className="mb-12">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2.5">
@@ -997,7 +997,10 @@ export default function App() {
                     className="w-6 h-6 text-white"
                     customUrl={assets.plusIconUrl}
                   />
-                  <h2 className="text-[22px] font-extrabold text-white tracking-tight">
+                  <h2
+                    style={displayFont}
+                    className="text-[22px] font-bold text-white tracking-[-0.01em]"
+                  >
                     New on Roblox
                   </h2>
                 </div>
@@ -1146,11 +1149,12 @@ export default function App() {
               </div>
             </section>
 
-            {/* ==============================================================
-                SECTION 3: FAQ ACCORDION
-               ============================================================== */}
+            {/* SECTION 3: FAQ ACCORDION */}
             <section className="mb-14">
-              <h2 className="text-[22px] font-extrabold text-white tracking-tight mb-4">
+              <h2
+                style={displayFont}
+                className="text-[22px] font-bold text-white tracking-[-0.01em] mb-4"
+              >
                 FAQ
               </h2>
 
@@ -1185,9 +1189,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* ==============================================================
-                FOOTER (Matches Official Roblox Footer)
-               ============================================================== */}
+            {/* FOOTER */}
             <footer className="pt-4 border-t border-[#23252C] space-y-6">
               <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[14px] font-bold text-[#D5D7DD]">
                 {[
@@ -1255,6 +1257,7 @@ export default function App() {
             className="w-full max-w-[430px] bg-[#1B1D22] border border-[#2C2F38] rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Header */}
             <div className="flex items-center justify-between px-5 pt-4 pb-3">
               <div className="flex items-center gap-2">
                 {selectedFriend && (
@@ -1302,6 +1305,7 @@ export default function App() {
               </div>
             </div>
 
+            {/* STEP 1: SEARCH & FRIENDS */}
             {!selectedFriend && (
               <div className="px-5 pb-5 space-y-3.5">
                 <div className="relative">
@@ -1309,7 +1313,7 @@ export default function App() {
                   <input
                     ref={searchInputRef}
                     type="text"
-                    placeholder="Search Roblox username"
+                    placeholder="Search"
                     value={friendSearch}
                     onChange={(e) => setFriendSearch(e.target.value)}
                     autoFocus
@@ -1358,14 +1362,9 @@ export default function App() {
                 <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
                   {friendSearch.trim().length >= 2 && (
                     <div>
-                      <p className="text-[12px] font-bold uppercase tracking-wider text-[#9A9EA9] mb-1.5 px-1">
-                        Roblox Users
-                      </p>
-
                       {isSearchingRoblox && uniqueLiveResults.length === 0 ? (
-                        <div className="py-4 flex items-center justify-center gap-2 text-[13px] text-[#9A9EA9]">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Searching Roblox...</span>
+                        <div className="py-4 flex items-center justify-center">
+                          <Loader2 className="w-5 h-5 animate-spin text-[#8E929E]" />
                         </div>
                       ) : uniqueLiveResults.length > 0 ? (
                         <div className="space-y-1">
@@ -1414,27 +1413,31 @@ export default function App() {
                           ))}
                         </div>
                       ) : (
-                        <p className="py-3 text-center text-[13px] text-[#9A9EA9]">
-                          No Roblox users found for &ldquo;{friendSearch.trim()}&rdquo;
-                        </p>
+                        filteredFriends.length === 0 && (
+                          <p className="py-4 text-center text-[13px] text-[#9A9EA9]">
+                            No results found
+                          </p>
+                        )
                       )}
                     </div>
                   )}
 
+                  {/* MY FRIENDS */}
                   <div>
                     <p className="text-[14px] font-bold text-white mb-2 px-1">
                       My friends ({totalFriendsCount})
                     </p>
 
                     {isLoadingFriends && friends.length === 0 ? (
-                      <div className="py-6 flex items-center justify-center gap-2 text-[13px] text-[#9A9EA9]">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Loading real Roblox friends...</span>
+                      <div className="py-6 flex items-center justify-center">
+                        <Loader2 className="w-5 h-5 animate-spin text-[#8E929E]" />
                       </div>
                     ) : filteredFriends.length === 0 ? (
-                      <div className="py-4 text-center text-[13px] text-[#9A9EA9]">
-                        No matching friends in your list.
-                      </div>
+                      friendSearch.trim().length < 2 && (
+                        <div className="py-4 text-center text-[13px] text-[#9A9EA9]">
+                          No friends found
+                        </div>
+                      )
                     ) : (
                       <div className="space-y-1">
                         {filteredFriends.map((friend) => (
@@ -1480,6 +1483,7 @@ export default function App() {
               </div>
             )}
 
+            {/* STEP 2: ENTER AMOUNT */}
             {selectedFriend && (
               <form onSubmit={handleConfirmSend} className="px-5 pb-5 space-y-4">
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-[#14161A] border border-[#2A2D36]">
@@ -1510,24 +1514,12 @@ export default function App() {
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label
-                      htmlFor="modal-send-amt"
-                      className="text-[12px] font-semibold text-[#B8BCC6]"
-                    >
-                      Amount
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSendAmount(String(balance));
-                        setSendError(null);
-                      }}
-                      className="text-[12px] font-semibold text-[#6E8FFF] hover:underline cursor-pointer"
-                    >
-                      Max: {formatNum(balance)}
-                    </button>
-                  </div>
+                  <label
+                    htmlFor="modal-send-amt"
+                    className="block text-[12px] font-semibold text-[#B8BCC6] mb-1.5"
+                  >
+                    Amount
+                  </label>
 
                   <div className="relative">
                     <RobuxIcon
@@ -1564,24 +1556,6 @@ export default function App() {
                       </button>
                     ))}
                   </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="modal-send-note"
-                    className="block text-[12px] font-semibold text-[#B8BCC6] mb-1.5"
-                  >
-                    Message (optional)
-                  </label>
-                  <input
-                    id="modal-send-note"
-                    type="text"
-                    placeholder="Add a note..."
-                    maxLength={60}
-                    value={sendNote}
-                    onChange={(e) => setSendNote(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#14161A] border border-[#3A3E4A] text-[13px] text-white placeholder:text-[#6B707D] focus:outline-none focus:border-[#335FFF]"
-                  />
                 </div>
 
                 {sendError && (
@@ -1847,7 +1821,7 @@ export default function App() {
                         Sent to {tx.recipient}
                       </p>
                       <p className="text-[11px] text-[#9A9EA9] truncate">
-                        {tx.note || tx.id} · {tx.timestamp}
+                        {tx.id} · {tx.timestamp}
                       </p>
                     </div>
                     <div className="flex items-center gap-1 text-[13px] font-extrabold text-white shrink-0">
